@@ -216,6 +216,35 @@ test('request builder uses raw SDP, auth, conversation, and flattened identify m
 	);
 });
 
+test('voice request delivers Unicode metadata as header-safe JSON without losing characters', () => {
+	const identify = {
+		name: 'José 日本語',
+		metadata: {
+			'部署': 'サポート',
+			details: ['中文', '🙂', { label: 'Crème brûlée' }],
+			escaped: String.raw`\u65e5`,
+			priv_note: 'not sent'
+		}
+	};
+	const { url, options } = buildVoiceWebrtcRequest({
+		apiBase: 'https://api.docsbot.ai',
+		teamId: 'team-1',
+		botId: 'bot-1',
+		metadata: buildVoiceWidgetPublicMetadata(identify),
+		sdp: 'v=0'
+	});
+
+	const request = new Request(url, options);
+	const header = request.headers.get('X-DocsBot-Metadata');
+	assert.match(header, /^[\x20-\x7e]+$/);
+	assert.deepEqual(JSON.parse(header), {
+		name: identify.name,
+		'部署': identify.metadata['部署'],
+		details: identify.metadata.details,
+		escaped: identify.metadata.escaped
+	});
+});
+
 test('voice public metadata flattens identify.metadata like chat-agent', () => {
 	assert.deepEqual(
 		buildVoiceWidgetPublicMetadata(

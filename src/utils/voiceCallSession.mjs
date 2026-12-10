@@ -107,7 +107,13 @@ export function buildVoiceWebrtcRequest({
 			)
 		);
 		if (Object.keys(publicMetadata).length > 0) {
-			headers['X-DocsBot-Metadata'] = JSON.stringify(publicMetadata);
+			// Fetch headers are byte strings. Keep JSON ASCII on the wire so the
+			// API can decode Unicode keys and values with its existing JSON parser.
+			headers['X-DocsBot-Metadata'] = JSON.stringify(publicMetadata).replace(
+				/[\u007f-\uffff]/g,
+				(character) =>
+					`\\u${character.charCodeAt(0).toString(16).padStart(4, '0')}`
+			);
 		}
 	}
 	return {
