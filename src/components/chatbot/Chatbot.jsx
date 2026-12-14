@@ -4,21 +4,18 @@ import { observeMessageViewport } from '../../utils/observeMessageViewport.mjs';
 /** @format */
 
 import {
+	useCallback,
 	useEffect,
 	useId,
 	useLayoutEffect,
 	useRef,
 	useState,
-	createRef,
 	Suspense
 } from 'react';
 import { v4 as uuidv4 } from 'uuid';
 import { useChatbot } from '../chatbotContext/ChatbotContext';
 import { useConfig } from '../configContext/ConfigContext';
-import { BotChatMessage } from '../botChatMessage/BotChatMessage';
-import { LeadCollectMessage } from '../leadCollectMessage/LeadCollectMessage';
-import { UserChatMessage } from '../userChatMessage/UserChatMessage';
-import { Options } from '../options/Options';
+import { ConversationMessages } from './ConversationMessages';
 import { Loader } from '../loader/Loader';
 import clsx from 'clsx';
 import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
@@ -49,10 +46,7 @@ import {
 	isCalComToolCallName,
 	isTidyCalToolCallName
 } from '../../utils/agentActivityFromSse';
-import {
-	getVisibleMessageKeys,
-	sanitizeRestoredConversation
-} from '../../utils/chatbotMessageState.mjs';
+import { sanitizeRestoredConversation } from '../../utils/chatbotMessageState.mjs';
 import {
 	cleanupExpiredDocsBotLocalStorage,
 	isStorageQuotaError,
@@ -221,19 +215,14 @@ function isSameSchedulerEmbed(a, provider, path) {
 	return a && a.provider === provider && a.path === path;
 }
 
-// Wrapper component to coordinate a 2s loading delay on the bot message
-// before revealing both the lead collect message text and the form together.
-const LeadCollectBlock = ({ message, children }) => {
-	const [ready, setReady] = useState(false);
-
-	useEffect(() => {
-		setReady(false);
-		const timer = setTimeout(() => setReady(true), 1000);
-		return () => clearTimeout(timer);
-	}, [message.id]);
-
-	return children(ready);
-};
+// Keep row props stable without closing over an old draft, identity or history.
+function useMessageAction(action) {
+	const latest = useRef(action);
+	useLayoutEffect(() => {
+		latest.current = action;
+	});
+	return useCallback((...args) => latest.current(...args), []);
+}
 
 export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	const [chatInput, setChatInput] = useState('');
@@ -1458,12 +1447,14 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		return conversationId;
 	};
 
-	const getStoredConversationId = () => {
-		return localStorage.getItem(conversationIdStorageKey);
-	};
-
-	const getExistingConversationId = (message) =>
-		message?.conversationId || getStoredConversationId() || null;
+	const getStoredConversationId = useCallback(() => {
+		try {
+			return localStorage.getItem(conversationIdStorageKey);
+		} catch {
+			// The browser may block storage access in an embedded widget.
+			return null;
+		}
+	}, [conversationIdStorageKey]);
 
 	const handleVoiceConversationId = (conversationId) => {
 		if (!conversationId) return;
@@ -3332,7 +3323,23 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	);
 	const isFloatingSmall = !isEmbeddedBox && hideHeader;
 	const chatRegionLabel = botName || labels.floatingButton;
-	const visibleMessageKeys = getVisibleMessageKeys(state.messages);
+	const messageFetchAnswer = useMessageAction(fetchAnswer);
+	const messageSendGeneratedUi = useMessageAction(sendGeneratedUiMessage);
+	const messageLeadSubmit = useMessageAction(handleLeadCollectSubmit);
+	const messageLeadRequest = useMessageAction(requestLeadCollectForEscalation);
+	const messageLeadEscalated = useMessageAction(() => {
+		setPendingLeadCapture(null);
+		setIsLeadCaptureLocked(false);
+	});
+	const messageLeadCancel = useMessageAction(() => {
+		cancelPendingGeneratedUiAction();
+		messageLeadEscalated();
+	});
+	const messageBookingMetadata = useMessageAction(async (metadata) => {
+		if (!metadata || typeof metadata !== 'object') return;
+		updateIdentity({ metadata });
+		await updateConversationMetadata(metadata);
+	});
 
 	useEffect(() => {
 		if (isOpen) {
@@ -3571,223 +3578,26 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 								aria-busy={isFetching ? 'true' : 'false'}
 								aria-label={chatRegionLabel}
 							>
-								{visibleMessageKeys.map((key, index) => {
-									const message = state.messages[key];
-									message.isLast =
-										key ===
-										visibleMessageKeys[
-											visibleMessageKeys.length - 1
-										];
-									if (
-										message.id &&
-										!messagesRefs.current[message.id]
-									) {
-										messagesRefs.current[message.id] =
-											createRef();
-									}
+								<ConversationMessages
+									messagesRefs={messagesRefs}
+									getStoredConversationId={getStoredConversationId}
+									chatContainerRef={ref}
+									fetchAnswer={messageFetchAnswer}
+									onSendGeneratedUiMessage={messageSendGeneratedUi}
+									uiActionsPending={isFetching || isLeadFormVisible || isLeadCaptureLocked}
+									inputRef={inputRef}
+									onLeadCollectSubmit={messageLeadSubmit}
+									onLeadCollectRequest={messageLeadRequest}
+									onLeadCollectEscalated={messageLeadEscalated}
+									onLeadCollectCancel={messageLeadCancel}
+									onSchedulerBookingMetadata={messageBookingMetadata}
+									leadCollectMode={leadCollect?.mode}
+									pendingLeadCapture={pendingLeadCapture}
+									isCalendlyScriptReady={isCalendlyScriptReady}
+									isTidyCalScriptReady={isTidyCalScriptReady}
+								/>
 
-									return message.variant === 'chatbot' ? (
-										<div key={key}>
-											{message.type === 'lead_collect' ? (
-												<LeadCollectBlock
-													message={message}
-												>
-													{(ready) => (
-														<>
-															<BotChatMessage
-																payload={{
-																	...message,
-																	type: 'lead_collect_message',
-																	message:
-																		message.message,
-																	leadForm:
-																		undefined,
-																	loading:
-																		!ready,
-																	conversationId:
-																		getExistingConversationId(
-																			message
-																		)
-																}}
-																messageBoxRef={
-																	messagesRefs
-																		.current[
-																		message
-																			.id
-																	]
-																}
-																chatContainerRef={
-																	ref
-																}
-																fetchAnswer={
-																	fetchAnswer
-																}
-																inputRef={
-																	inputRef
-																}
-																onLeadCollectSubmit={() => {}}
-																onLeadCollectRequest={() =>
-																	false
-																}
-																onLeadCollectEscalated={() => {}}
-																onLeadCollectCancel={() => {}}
-																leadCollectMode={
-																	leadCollect?.mode
-																}
-																pendingLeadCapture={
-																	pendingLeadCapture
-																}
-															/>
-															{ready && (
-																<LeadCollectMessage
-																	payload={{
-																		...message,
-																		conversationId:
-																			getExistingConversationId(
-																				message
-																			)
-																	}}
-																	messageBoxRef={
-																		messagesRefs
-																			.current[
-																			message
-																				.id
-																		]
-																	}
-																	onLeadCollectSubmit={(
-																		data,
-																		event
-																	) =>
-																		handleLeadCollectSubmit(
-																			message,
-																			data,
-																			event
-																		)
-																	}
-																	onLeadCollectCancel={() => {
-                                                        cancelPendingGeneratedUiAction();
-																		setPendingLeadCapture(
-																			null
-																		);
-																		setIsLeadCaptureLocked(
-																			false
-																		);
-																	}}
-																/>
-															)}
-														</>
-													)}
-												</LeadCollectBlock>
-											) : (
-												<BotChatMessage
-													payload={{
-														...message,
-														conversationId:
-															getExistingConversationId(
-																message
-															) //lets us escalate historic conversations
-													}}
-													messageBoxRef={
-														messagesRefs.current[
-															message.id
-														]
-													}
-													chatContainerRef={ref}
-													fetchAnswer={fetchAnswer}
-                                                onSendGeneratedUiMessage={sendGeneratedUiMessage}
-                                                uiActionsPending={isFetching || isLeadFormVisible || isLeadCaptureLocked}
-													inputRef={inputRef}
-													onLeadCollectSubmit={(
-														data,
-														event
-													) =>
-														handleLeadCollectSubmit(
-															message,
-															data,
-															event
-														)
-													}
-													onLeadCollectRequest={
-														requestLeadCollectForEscalation
-													}
-													onLeadCollectEscalated={() => {
-														setPendingLeadCapture(
-															null
-														);
-														setIsLeadCaptureLocked(
-															false
-														);
-													}}
-													onLeadCollectCancel={() => {
-                                                        cancelPendingGeneratedUiAction();
-														setPendingLeadCapture(
-															null
-														);
-														setIsLeadCaptureLocked(
-															false
-														);
-													}}
-													onSchedulerBookingMetadata={async (
-														metadata
-													) => {
-														if (
-															!metadata ||
-															typeof metadata !==
-																'object'
-														) {
-															return;
-														}
-														updateIdentity({
-															metadata
-														});
-														await updateConversationMetadata(
-															metadata
-														);
-													}}
-													leadCollectMode={
-														leadCollect?.mode
-													}
-													pendingLeadCapture={
-														pendingLeadCapture
-													}
-													isCalendlyScriptReady={
-														isCalendlyScriptReady
-													}
-													isTidyCalScriptReady={
-														isTidyCalScriptReady
-													}
-												/>
-											)}
-											{message?.options ? (
-												<Options
-													key={key + 'opts'}
-													options={message.options}
-												/>
-											) : null}
-										</div>
-									) : (
-										<UserChatMessage
-											key={key}
-											loading={message.loading}
-											message={message.message}
-											imageUrls={message.imageUrls}
-											audio={message.audio}
-											messageBoxRef={
-												messagesRefs.current[message.id]
-											}
-											consecutive={
-												index > 0 &&
-												state.messages[
-													visibleMessageKeys[
-														index - 1
-													]
-												]?.variant === 'user'
-											}
-										/>
-									);
-								})}
-
-								{visibleMessageKeys.length <= 1 &&
+								{!hasConversationStarted &&
 									Object.keys(questions).length >= 1 && (
 										<div
 											className={clsx(

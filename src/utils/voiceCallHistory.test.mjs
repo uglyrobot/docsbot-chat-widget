@@ -233,6 +233,18 @@ test('buildVoiceCallHistoryItems maps prior chat into appendable voice entries',
 	);
 });
 
+test('voice history derives the last row without changing stored messages', () => {
+	const messages = {
+		previous: { variant: 'chatbot', message: 'A', isLast: true },
+		user: { variant: 'user', message: 'B' },
+		last: { variant: 'chatbot', message: 'C' }
+	};
+	const items = buildVoiceCallHistoryItems(messages);
+	assert.deepEqual(items.map(item => item.message.isLast), [false, false, true]);
+	assert.equal(messages.previous.isLast, true);
+	assert.equal(messages.last.isLast, undefined);
+});
+
 test('buildVoiceCallHistoryItems tolerates empty or invalid message maps', () => {
 	assert.deepEqual(buildVoiceCallHistoryItems(null), []);
 	assert.deepEqual(buildVoiceCallHistoryItems([]), []);

@@ -276,11 +276,15 @@ export function buildVoiceCallHistoryItems(messages) {
 	}
 
 	const items = [];
-	for (const key of Object.keys(messages)) {
-		const message = messages[key];
-		if (!message || typeof message !== 'object') continue;
-		if (message.loading) continue;
-		if (message.type === 'lead_collect') continue;
+	const keys = Object.keys(messages);
+	for (const key of keys) {
+		const original = messages[key];
+		if (!original || typeof original !== 'object') continue;
+		if (original.loading || original.type === 'lead_collect') continue;
+
+		// The chat renderer derives position without writing it into reducer
+		// state. Snapshot it here for controls in the resumed voice history.
+		const message = { ...original, isLast: key === keys[keys.length - 1] };
 
 		const id = String(message.id || key);
 		if (isInteractiveHistoryMessage(message)) {
