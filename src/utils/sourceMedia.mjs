@@ -91,7 +91,7 @@ function getEmbed(url, start) {
     const id = path.match(/^\/(?:medias|embed\/iframe)\/([a-z0-9]{10})\/?$/i)?.[1];
     if (!id) return null;
     const dest = new URL(`https://fast.wistia.net/embed/iframe/${id}`);
-    if (start) dest.searchParams.set("time", String(start));
+    if (second) dest.searchParams.set("time", String(second));
     return frame("wistia", dest, start);
   }
   return null;
