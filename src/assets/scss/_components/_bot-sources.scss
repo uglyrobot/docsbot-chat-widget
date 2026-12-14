@@ -188,6 +188,16 @@
 			}
 		}
 
+		.docsbot-source-media-player .docsbot-source-media-portrait {
+			aspect-ratio: 9 / 16;
+			width: min(100%, 176px);
+			margin-inline: auto;
+		}
+
+		.docsbot-source-media-player[hidden] {
+			display: none;
+		}
+
 		&.docsbot-source-has-media.is-media-open {
 			margin-top: $spacing-sm;
 			padding: $spacing-sm;

@@ -1,0 +1,109 @@
+import { test, expect } from "@playwright/test";
+
+const fixtureOrigin = new URL(process.env.WIDGET_TEST_URL || "http://127.0.0.1:3128").origin;
+const sources = [
+  { type: "youtube", title: "Short tutorial", url: "https://www.youtube.com/shorts/dQw4w9WgXcQ?t=24s" },
+  { type: "media", title: "Audio recording", url: "https://example.invalid/citation.wav#t=1" },
+  { type: "media", title: "Video recording", url: "https://example.invalid/citation.webm#t=1" },
+  { type: "url", title: "Provider tutorial", url: "https://vimeo.com/123456789#t=30s" },
+  { type: "media", title: "Original document", url: "https://example.invalid/original.html" },
+];
+
+function silentWav() {
+  const rate = 8000;
+  const samples = rate * 3;
+  const wav = Buffer.alloc(44 + samples * 2);
+  wav.write("RIFF", 0);
+  wav.writeUInt32LE(wav.length - 8, 4);
+  wav.write("WAVEfmt ", 8);
+  wav.writeUInt32LE(16, 16);
+  wav.writeUInt16LE(1, 20);
+  wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(rate, 24);
+  wav.writeUInt32LE(rate * 2, 28);
+  wav.writeUInt16LE(2, 32);
+  wav.writeUInt16LE(16, 34);
+  wav.write("data", 36);
+  wav.writeUInt32LE(samples * 2, 40);
+  return wav;
+}
+
+async function mount(page, options = {}, config = {}) {
+  const sse = `event: stream\ndata: Training sources.\n\nevent: done\ndata: ${JSON.stringify({ answer:"Training sources.", sources, id:"fixture", history:[] })}\n\n`;
+  const html = `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <div id="docsbot-widget-embed" style="height:700px"></div><script src="/chat.js"></script><script>
+    DocsBotAI.mount({id:"fixture/media",options:${JSON.stringify({
+      localDev:true, localApiBase:"http://127.0.0.1:9000", isAgent:true, piiRedaction:false, ...options
+    })}});
+    </script></html>`;
+  await page.route("**/*", async route => {
+    const url = new URL(route.request().url());
+    if (url.pathname === "/__media-fixture") return route.fulfill({contentType:"text/html",body:html});
+    if (url.pathname.endsWith("/widget/fixture/media")) {
+      return route.fulfill({contentType:"application/json",body:JSON.stringify({
+        name:"Media fixture", language:"en", allowedDomains:[], questions:[], inlineMediaSourcePlayer:true, ...config,
+      })});
+    }
+    if (url.pathname.endsWith("/chat-agent")) {
+      return route.fulfill({ contentType: "text/event-stream", body:sse });
+    }
+    if (url.hostname === "www.youtube-nocookie.com") return route.fulfill({contentType:"text/html",body:"<p>Local provider fixture</p>"});
+    if (url.hostname === "example.invalid" && url.pathname === "/citation.wav") {
+      const wav = silentWav();
+      const range = route.request().headers().range?.match(/^bytes=(\d+)-(\d*)$/);
+      const start = Number(range?.[1] || 0);
+      const end = range?.[2] ? Math.min(Number(range[2]), wav.length - 1) : wav.length - 1;
+      return route.fulfill({
+        status: range ? 206 : 200, contentType:"audio/wav",
+        headers: {"accept-ranges":"bytes", ...(range && {"content-range":`bytes ${start}-${end}/${wav.length}`})},
+        body:wav.subarray(start,end+1),
+      });
+    }
+    if (url.origin === fixtureOrigin) return route.continue();
+    return route.abort();
+  });
+  await page.goto("/__media-fixture");
+  const root = page.locator("#docsbot-widget-embed");
+  const input = root.locator("textarea");
+  await input.fill("Show me the training clips");
+  await input.press("Enter");
+  await expect(root.getByText("Training sources.")).toBeVisible();
+  return root;
+}
+
+test("plays native media and opens timestamped portrait video without eager loading", async ({page}) => {
+  await page.setViewportSize({width:390,height:850});
+  const root = await mount(page);
+  await expect(root.locator(".docsbot-source-media-player iframe, .docsbot-source-media-player audio, .docsbot-source-media-player video")).toHaveCount(0);
+  const shorts = root.getByRole("button",{name:"Short tutorial"});
+  await shorts.focus();
+  await shorts.press("Enter");
+  const frame = root.locator('iframe[title="Short tutorial"]');
+  await expect(frame).toHaveAttribute("src","https://www.youtube-nocookie.com/embed/dQw4w9WgXcQ?start=24&rel=0");
+  await expect(frame).toHaveAttribute("allowfullscreen","");
+  expect(await frame.evaluate(el => getComputedStyle(el).aspectRatio)).toBe("9 / 16");
+  await expect(root.getByRole("link",{name:"Open source"}).first()).toHaveAttribute("href",sources[0].url);
+  await shorts.click();
+  await expect(frame).toHaveCount(0);
+  await root.getByRole("button",{name:"Audio recording"}).click();
+  const audio = root.locator("audio");
+  await expect(audio).toHaveAttribute("controls","");
+  await expect.poll(() => audio.evaluate(el => el.currentTime)).toBe(1);
+  await audio.evaluate(el => el.play());
+  await expect.poll(() => audio.evaluate(el => el.currentTime)).toBeGreaterThan(1);
+  await root.getByRole("button",{name:"Audio recording"}).click();
+  await expect(audio).toHaveCount(0);
+  await root.getByRole("button",{name:"Video recording"}).click();
+  await expect(root.locator("video")).toHaveAttribute("playsinline","");
+  await expect(root.getByRole("link",{name:"Original document"})).toBeVisible();
+});
+
+test("remote setting can be disabled locally and hidden citations stay unlinked", async ({page}) => {
+  const root = await mount(page,{inlineMediaSourcePlayer:false,noURLSourceTypes:["media"],hideSources:["youtube"]});
+  await expect(root.getByRole("link",{name:"Provider tutorial"})).toBeVisible();
+  await expect(root.getByText("Audio recording")).toBeVisible();
+  await expect(root.getByRole("link",{name:"Audio recording"})).toHaveCount(0);
+  await expect(root.getByRole("button",{name:"Audio recording"})).toHaveCount(0);
+  await expect(root.getByText("Short tutorial")).toHaveCount(0);
+  await expect(root.locator(".docsbot-source-media-player")).toHaveCount(0);
+});

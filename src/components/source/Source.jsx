@@ -1,6 +1,6 @@
 import { FontAwesomeIcon } from "@fortawesome/react-fontawesome";
 import { faLink, faFile, faArrowUpRightFromSquare, faPlay, faChevronUp } from "@fortawesome/free-solid-svg-icons";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useState } from "react";
 import { useConfig } from "../configContext/ConfigContext";
 import { getSourceInlineMedia } from "../../utils/sourceMedia.mjs";
 
@@ -62,7 +62,7 @@ export const Source = ({ source }) => {
   const { noURLSourceTypes, hideSources, inlineMediaSourcePlayer, labels } = useConfig();
   const [isPlayerOpen, setIsPlayerOpen] = useState(false);
   const [faviconFailed, setFaviconFailed] = useState(false);
-  const mediaRef = useRef(null);
+  const playerId = useId();
   const ALWAYS_HIDE_SOURCE_TYPES = [
     'helpscout',
     'freshdesk',
@@ -72,10 +72,8 @@ export const Source = ({ source }) => {
     'qa'
   ];
 
-  // If hideSources is an array, check if this source type should be hidden
-  if (Array.isArray(hideSources) && hideSources.includes(source.type)) {
-    return null;
-  }
+  const sourceHidden = hideSources === true ||
+    (Array.isArray(hideSources) && hideSources.includes(source.type));
   
   // Check if source type matches hideSourceTypes or is in ALWAYS_HIDE_SOURCE_TYPES
   const shouldHideUrl = (noURLSourceTypes &&
@@ -99,9 +97,11 @@ export const Source = ({ source }) => {
     isHttpUrlString(source.url);
   const faviconSrc =
     useSiteFavicon && !faviconFailed ? googleFaviconUrl(source.url) : null;
-  const inlineMedia = inlineMediaSourcePlayer
-    ? getSourceInlineMedia(source)
-    : null;
+  const inlineMedia = useMemo(
+    () => inlineMediaSourcePlayer === true && !shouldHideUrl && !sourceHidden
+      ? getSourceInlineMedia(source) : null,
+    [inlineMediaSourcePlayer, shouldHideUrl, sourceHidden, source]
+  );
   const canOpenInlineMedia =
     inlineMedia != null && source.url && !shouldHideUrl;
 
@@ -110,28 +110,19 @@ export const Source = ({ source }) => {
   }, [source.url, source.type]);
 
   useEffect(() => {
-    if (!isPlayerOpen || !mediaRef.current || inlineMedia?.kind === "youtube") {
-      return;
-    }
+    setIsPlayerOpen(false);
+  }, [inlineMedia?.src, inlineMedia?.start]);
 
-    const media = mediaRef.current;
-    if (inlineMedia?.start > 0) {
-      const setStartTime = () => {
-        try {
-          media.currentTime = inlineMedia.start;
-        } catch {
-          // Some signed media URLs reject seeking until metadata is fully available.
-        }
-      };
+  if (sourceHidden) return null;
 
-      if (media.readyState >= 1) {
-        setStartTime();
-      } else {
-        media.addEventListener("loadedmetadata", setStartTime, { once: true });
-        return () => media.removeEventListener("loadedmetadata", setStartTime);
-      }
-    }
-  }, [inlineMedia, isPlayerOpen]);
+  const seekToCitation = ({ currentTarget: media }) => {
+    if (!(inlineMedia?.start > 0)) return;
+    // Avoid seeking to the very end of a shorter or replaced recording.
+    const time = Number.isFinite(media.duration)
+      ? Math.min(inlineMedia.start, Math.max(0, media.duration - 0.25))
+      : inlineMedia.start;
+    try { media.currentTime = time; } catch { /* The browser can still play from the start. */ }
+  };
 
   // Always reserve the same leading slot so labels align across favicon,
   // document/link, and play icons (and when Google favicon is unavailable).
@@ -145,7 +136,7 @@ export const Source = ({ source }) => {
     </span>
   );
   const leadingIcon =
-    faviconSrc != null ? (
+    faviconSrc != null && !canOpenInlineMedia ? (
       <img
         className="docsbot-source-leading-icon docsbot-source-favicon"
         src={faviconSrc}
@@ -176,6 +167,7 @@ export const Source = ({ source }) => {
             className="docsbot-source-inline-button"
             title={tooltipText}
             aria-expanded={isPlayerOpen}
+            aria-controls={playerId}
             onClick={() => setIsPlayerOpen((open) => !open)}
           >
             <span className="docsbot-source-link-main">
@@ -224,24 +216,27 @@ export const Source = ({ source }) => {
 				</span>
 			</>
 		)}
-      {canOpenInlineMedia && isPlayerOpen && (
-        <div className="docsbot-source-media-player">
-          {inlineMedia.kind === "youtube" ? (
+      {canOpenInlineMedia && (
+        <div id={playerId} hidden={!isPlayerOpen} className="docsbot-source-media-player">
+          {isPlayerOpen && (inlineMedia.embedded ? (
             <iframe
+              key={inlineMedia.src}
+              className={inlineMedia.portrait ? "docsbot-source-media-portrait" : undefined}
               src={inlineMedia.src}
               title={displayText}
-              allow="autoplay; encrypted-media; picture-in-picture"
+              allow="encrypted-media; fullscreen; picture-in-picture"
+              referrerPolicy="strict-origin-when-cross-origin"
               allowFullScreen
             />
           ) : inlineMedia.kind === "audio" ? (
-            // Source payloads do not include caption track URLs.
+            // The cited source stays available as a fallback; no caption URL is provided by the API.
             // eslint-disable-next-line jsx-a11y/media-has-caption
-            <audio ref={mediaRef} src={inlineMedia.src} controls autoPlay preload="metadata" />
+            <audio key={inlineMedia.src} aria-label={displayText} src={inlineMedia.src} controls preload="metadata" onLoadedMetadata={seekToCitation} />
           ) : (
-            // Source payloads do not include caption track URLs.
+            // The cited source stays available as a fallback; no caption URL is provided by the API.
             // eslint-disable-next-line jsx-a11y/media-has-caption
-            <video ref={mediaRef} src={inlineMedia.src} controls autoPlay preload="metadata" playsInline />
-          )}
+            <video key={inlineMedia.src} aria-label={displayText} src={inlineMedia.src} controls preload="metadata" playsInline onLoadedMetadata={seekToCitation} />
+          ))}
         </div>
       )}
     </li>
