@@ -291,6 +291,34 @@ test('partial SSE and UI chunks render progressively and complete safely', async
   await screenshot(page, 'completed-stream', testInfo);
 });
 
+test('stopping a reply preserves its text and ignores late tokens during the next reply', async ({ page }) => {
+  await openFixture(page);
+  await ask(page);
+  const log = page.getByRole('log');
+  await push(page, sse('stream', 'First partial'));
+  await expect(log).toContainText('First partial');
+  await page.evaluate(() => { window.oldStream = window.fixtureController; });
+  await page.getByRole('button', {name: 'Stop response', exact: true}).click();
+  await expect(log).toHaveAttribute('aria-busy', 'false');
+
+  const input = page.getByRole('textbox');
+  await input.fill('Next question');
+  await input.press('Enter');
+  await expect.poll(() => page.evaluate(() => window.fixtureRequests.length)).toBe(2);
+  await push(page, sse('answer_delta', {delta: 'Second partial'}));
+  await expect(log).toContainText('Second partial');
+  await page.evaluate(bytes => {
+    window.oldStream.enqueue(new TextEncoder().encode(bytes));
+    window.oldStream.close();
+  }, sse('stream', 'Late first token'));
+  await finish(page, null, 'Second complete');
+  await expect(log).toContainText('Second complete');
+  await expect(log).toContainText('First partial');
+  await expect(log).not.toContainText('Late first token');
+  await expect(log).not.toContainText('Second partial');
+  await expect(log).toHaveAttribute('aria-busy', 'false');
+});
+
 test('saved conversation replays all components after reload without a chat request', async ({ page }, testInfo) => {
   const network = await openFixture(page);
   await ask(page);

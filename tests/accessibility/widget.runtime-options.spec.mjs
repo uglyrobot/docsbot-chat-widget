@@ -217,3 +217,58 @@ for (const embedded of [false, true]) {
 		).toBe(false);
 	});
 }
+
+for (const hasId of [true, false]) {
+	test(`restored messages ${hasId ? 'with' : 'without'} IDs render when the fallback ID is unavailable`, async ({
+		page
+	}) => {
+		await installWidgetMocks(page);
+		await page.addInitScript((hasId) => {
+			const timestamp = Date.now();
+			localStorage.setItem(
+				'DocsBot_saved_chatHistory',
+				JSON.stringify({
+					user: {
+						id: 'user',
+						variant: 'user',
+						message: 'Question',
+						timestamp
+					},
+					bot: {
+						id: 'bot',
+						variant: 'chatbot',
+						message: 'Restored answer',
+						conversationId: hasId ? 'saved-id' : undefined,
+						timestamp
+					}
+				})
+			);
+			window.fallbackReads = 0;
+			const getItem = Storage.prototype.getItem;
+			Storage.prototype.getItem = function (key) {
+				if (key === 'DocsBot_saved_conversationId') {
+					window.fallbackReads++;
+					throw new DOMException(
+						'Storage unavailable',
+						'SecurityError'
+					);
+				}
+				return getItem.call(this, key);
+			};
+		}, hasId);
+		await page.route('**/saved-conversation', (route) =>
+			route.fulfill({
+				contentType: 'text/html',
+				body: '<div id="docsbot-widget-embed" style="height:650px"></div><script src="/chat.js"></script><script>DocsBotAI.mount({id:"test/saved",options:{isAgent:true,piiRedaction:false}})</script>'
+			})
+		);
+		await page.goto('/saved-conversation');
+		const log = page.getByRole('log');
+		await expect(log).toContainText('Restored answer');
+		await page.locator('textarea').fill('Next draft');
+		await expect(log).toContainText('Question');
+		const reads = await page.evaluate(() => window.fallbackReads);
+		if (hasId) expect(reads).toBe(0);
+		else expect(reads).toBeGreaterThan(0);
+	});
+}
