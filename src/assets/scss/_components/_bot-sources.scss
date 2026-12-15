@@ -227,3 +227,32 @@
 		line-height: 20px;
 	}
 }
+
+.docsbot-answer-video {
+	margin-block: 0.25rem 0.75rem;
+
+	.docsbot-answer-video-button {
+		width: 2rem;
+		height: 2rem;
+		border: 1px solid currentColor;
+		border-radius: 0.5rem;
+		cursor: pointer;
+		background: transparent;
+	}
+
+	iframe {
+		display: block;
+		width: 100%;
+		aspect-ratio: 16 / 9;
+		margin-top: 0.5rem;
+		border: 0;
+		border-radius: 0.5rem;
+		background: #111827;
+	}
+
+	.docsbot-answer-video-portrait {
+		aspect-ratio: 9 / 16;
+		width: min(100%, 176px);
+		margin-inline: auto;
+	}
+}

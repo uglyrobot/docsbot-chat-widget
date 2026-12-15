@@ -28,8 +28,9 @@ function silentWav() {
   return wav;
 }
 
-async function mount(page, options = {}, config = {}) {
-  const sse = `event: stream\ndata: Training sources.\n\nevent: done\ndata: ${JSON.stringify({ answer:"Training sources.", sources, id:"fixture", history:[] })}\n\n`;
+async function mount(page, options = {}, config = {}, answer = "Training sources.") {
+  const requests = [];
+  const sse = `event: stream\ndata: Training sources.\n\nevent: done\ndata: ${JSON.stringify({ answer, sources, id:"fixture", history:[] })}\n\n`;
   const html = `<!doctype html><html lang="en"><meta name="viewport" content="width=device-width, initial-scale=1">
     <div id="docsbot-widget-embed" style="height:700px"></div><script src="/chat.js"></script><script>
     DocsBotAI.mount({id:"fixture/media",options:${JSON.stringify({
@@ -45,6 +46,7 @@ async function mount(page, options = {}, config = {}) {
       })});
     }
     if (url.pathname.endsWith("/chat-agent")) {
+      requests.push(route.request().postDataJSON());
       return route.fulfill({ contentType: "text/event-stream", body:sse });
     }
     if (url.hostname === "www.youtube-nocookie.com") return route.fulfill({contentType:"text/html",body:"<p>Local provider fixture</p>"});
@@ -68,6 +70,7 @@ async function mount(page, options = {}, config = {}) {
   await input.fill("Show me the training clips");
   await input.press("Enter");
   await expect(root.getByText("Training sources.")).toBeVisible();
+  expect(requests.map(r => r.inline_media_source_player)).toEqual([(config.inlineMediaSourcePlayer ?? true) && (options.inlineMediaSourcePlayer ?? true)]);
   return root;
 }
 
@@ -106,4 +109,35 @@ test("remote setting can be disabled locally and hidden citations stay unlinked"
   await expect(root.getByRole("button",{name:"Audio recording"})).toHaveCount(0);
   await expect(root.getByText("Short tutorial")).toHaveCount(0);
   await expect(root.locator(".docsbot-source-media-player")).toHaveCount(0);
+});
+
+const answerUrl = "https://www.youtube.com/watch?v=X-g9bBalNh8&t=10";
+const answerWithVideo = `Training sources.\n\n[Watch the walkthrough](${answerUrl})\n\n[Other link](https://example.invalid/other)`;
+
+test("a video linked in the answer plays only after the visitor opens it", async ({page}) => {
+  const root = await mount(page, {}, {}, answerWithVideo);
+  const link = root.getByRole("link", { name: "Watch the walkthrough" });
+  await expect(link).toHaveAttribute("href", answerUrl);
+  await expect(root.getByRole("link", {name:"Other link"})).toBeVisible();
+  await expect(root.locator(".docsbot-answer-video iframe")).toHaveCount(0);
+  const play = root.getByRole("button", { name: "Watch the walkthrough" });
+  await play.press("Enter");
+  await expect(root.locator(".docsbot-answer-video iframe")).toHaveAttribute(
+    "src", "https://www.youtube-nocookie.com/embed/X-g9bBalNh8?start=10&rel=0"
+  );
+  await expect(link).toBeVisible();
+  await play.press("Enter");
+  await expect(root.locator(".docsbot-answer-video iframe")).toHaveCount(0);
+});
+
+test("remote opt-out sends false and preserves the answer link without a player", async ({page}) => {
+  const root = await mount(page, {inlineMediaSourcePlayer:true}, {inlineMediaSourcePlayer:false}, answerWithVideo);
+  await expect(root.getByRole("link", {name:"Watch the walkthrough"})).toHaveAttribute("href", answerUrl);
+  await expect(root.locator(".docsbot-answer-video")).toHaveCount(0);
+});
+
+test("link protection keeps unapproved video links as ordinary checked links", async ({page}) => {
+  const root = await mount(page, {}, {linkSafetyEnabled:true}, answerWithVideo);
+  await expect(root.getByRole("button", {name:"Watch the walkthrough"})).toBeVisible();
+  await expect(root.locator(".docsbot-answer-video")).toHaveCount(0);
 });
