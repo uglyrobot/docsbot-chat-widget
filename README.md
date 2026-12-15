@@ -10,7 +10,7 @@ When using the widget in agent mode with a signed request, you can control the r
 
 ### Inline Media Source Player
 
-Set **`options.inlineMediaSourcePlayer`** to `true` to make YouTube and downloadable `media` sources open an inline player from the source row. The widget starts playback from timestamps already present in source URLs, including YouTube `t=` query params and media download `#t=start,end` fragments. Inline playback for `media` sources only activates when the source URL looks like a playable media file (or includes an audio/video mime type); original/HTML page URLs used when source downloads are disabled stay as normal external links.
+Enable **Embed Video and Audio** under **Widget Appearance → Content** to offer click-to-open players on supported citations and standalone provider video links in answers. It is off by default. Mount and runtime options can turn playback off for that widget, but cannot override a disabled dashboard setting. YouTube (including vertical Shorts), Vimeo, Loom, and Wistia use their own players; downloadable MP4/WebM and supported audio use browser-native controls. Playback starts at a cited timestamp when available. The original citation or answer link stays available as a fallback. Unsupported links remain links, and hidden sources never load media. Provider permissions and the host site’s Content Security Policy still apply.
 
 ### Live voice calls
 
