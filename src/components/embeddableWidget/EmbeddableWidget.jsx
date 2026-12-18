@@ -190,7 +190,15 @@ export default class EmbeddableWidget {
     });
   }
 
-  static mount({ parentElement = null, ...props } = {}) {
+  // SPFx must never fall through to the floating widget, even on a detached page.
+  static mountSignedInline(host, props) {
+    if (!host?.isConnected || !props?.signature || this.el || document.getElementById("docsbotai-root")) {
+      return Promise.resolve(false);
+    }
+    return this.mount(props, host);
+  }
+
+  static mount({ parentElement = null, ...props } = {}, inlineHost = null) {
     return new Promise((resolve) => {
       if (props.id) {
         // Split the id into teamId and botId (format: teamId/botId)
@@ -199,7 +207,7 @@ export default class EmbeddableWidget {
         this.botId = botId;
       }
       
-      const embeddedChatElement = document.getElementById(
+      const embeddedChatElement = inlineHost || document.getElementById(
         "docsbot-widget-embed"
       );
       this.isEmbeddedMount = Boolean(embeddedChatElement);
@@ -255,7 +263,7 @@ export default class EmbeddableWidget {
         Emitter.once("docsbot_mount_complete", resolve);
       };
 
-      if (document.readyState === "complete") {
+      if (inlineHost || document.readyState === "complete") {
         doRender();
       } else {
         window.addEventListener("load", () => {
@@ -274,7 +282,7 @@ export default class EmbeddableWidget {
       }
       this._optionsUpdater = null;
       clearPendingStartVoiceCall();
-      const div_root = document.getElementById("docsbotai-root");
+      const div_root = this.el;
       if (this._root) {
         this._root.unmount();
       }
@@ -287,7 +295,7 @@ export default class EmbeddableWidget {
       this.isChatbotOpen = false;
 
       Emitter.emit("docsbot_unmount");
-      Emitter.once("docsbot_unmount_complete", resolve);
+      resolve(true); // Config may still be loading when the host is disposed.
     });
   }
 

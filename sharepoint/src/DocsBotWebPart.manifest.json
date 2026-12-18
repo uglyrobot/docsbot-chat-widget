@@ -1,0 +1,20 @@
+{
+	"$schema": "https://developer.microsoft.com/json-schemas/spfx/client-side-web-part-manifest.schema.json",
+	"id": "70ab321a-0ec6-4139-8172-a1d8b1053412",
+	"alias": "DocsBotWebPart",
+	"componentType": "WebPart",
+	"version": "*",
+	"manifestVersion": 2,
+	"supportedHosts": ["SharePointWebPart"],
+	"supportsThemeVariants": true,
+	"preconfiguredEntries": [
+		{
+			"groupId": "1edbd9a8-0bfb-4aa2-9afd-14b8c45dd489",
+			"group": { "default": "Other" },
+			"title": { "default": "DocsBot" },
+			"description": { "default": "Private employee chat" },
+			"officeFabricIconFontName": "Chat",
+			"properties": { "height": 560 }
+		}
+	]
+}

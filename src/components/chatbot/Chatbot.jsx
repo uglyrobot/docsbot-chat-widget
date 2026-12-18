@@ -234,6 +234,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		color,
 		teamId,
 		botId,
+		storageScope,
 		signature,
 		botName,
 		botIcon,
@@ -280,6 +281,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		piiRedaction,
 		effectiveTheme
 	} = useConfig();
+	const historyKey = storageScope ? botId + "-" + storageScope : botId;
 	const ref = useRef();
 	const inputRef = useRef();
 	const focusInputAfterResetRef = useRef(false);
@@ -1399,7 +1401,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		setPendingLeadCapture(null);
 	};
 
-	const conversationIdStorageKey = `DocsBot_${botId}_conversationId`;
+	const conversationIdStorageKey = `DocsBot_${historyKey}_conversationId`;
 
 	const persistConversationId = (conversationId) => {
 		cleanupExpiredDocsBotLocalStorage({ currentBotId: botId });
@@ -1877,7 +1879,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	const getPiiRedactionSessionKey = (
 		conversationId = getConversationId()
 	) => {
-		return getPiiRedactionSessionStorageKey(botId, conversationId);
+		return getPiiRedactionSessionStorageKey(historyKey, conversationId);
 	};
 
 	const loadPiiRedactionSession = () => {
@@ -1935,11 +1937,11 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	const clearPiiRedactionSession = () => {
 		const key =
 			piiRedactionSessionKeyRef.current ||
-			getPiiRedactionSessionStorageKey(botId, getStoredConversationId());
+			getPiiRedactionSessionStorageKey(historyKey, getStoredConversationId());
 		if (key) {
 			localStorage.removeItem(key);
 		}
-		const prefix = `DocsBot_${botId}_piiRedactionSession_`;
+		const prefix = `DocsBot_${historyKey}_piiRedactionSession_`;
 		const sessionKeys = [];
 		for (let index = 0; index < localStorage.length; index += 1) {
 			const storageKey = localStorage.key(index);
@@ -2139,8 +2141,8 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		}
 
 		dispatch({ type: 'clear_messages' });
-		localStorage.removeItem(`DocsBot_${botId}_chatHistory`);
-		localStorage.removeItem(`DocsBot_${botId}_localChatHistory`);
+		localStorage.removeItem(`DocsBot_${historyKey}_chatHistory`);
+		localStorage.removeItem(`DocsBot_${historyKey}_localChatHistory`);
 		clearPiiRedactionSession();
 		conversationIdRef.current = null;
 		localStorage.removeItem(conversationIdStorageKey);
@@ -2209,14 +2211,14 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		const fetchData = async () => {
 			try {
 				const savedConversationRaw = localStorage.getItem(
-					`DocsBot_${botId}_chatHistory`
+					`DocsBot_${historyKey}_chatHistory`
 				);
 				const savedConversation = savedConversationRaw
 					? JSON.parse(savedConversationRaw)
 					: null;
 
 				const chatHistoryRaw = localStorage.getItem(
-					`DocsBot_${botId}_localChatHistory`
+					`DocsBot_${historyKey}_localChatHistory`
 				);
 				const chatHistory = chatHistoryRaw
 					? JSON.parse(chatHistoryRaw)
@@ -2290,7 +2292,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 			return;
 		}
 		safeSetLocalStorageJson(
-			`DocsBot_${botId}_chatHistory`,
+			`DocsBot_${historyKey}_chatHistory`,
 			state.messages,
 			{ trim: trimPersistedConversationMessages }
 		);
@@ -2299,7 +2301,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	useEffect(() => {
 		if (hasRestoredConversationRef.current && state.chatHistory) {
 			safeSetLocalStorageJson(
-				`DocsBot_${botId}_localChatHistory`,
+				`DocsBot_${historyKey}_localChatHistory`,
 				state.chatHistory,
 				{ trim: trimPersistedChatHistory }
 			);
