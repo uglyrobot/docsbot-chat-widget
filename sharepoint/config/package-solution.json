@@ -3,7 +3,7 @@
 	"solution": {
 		"name": "DocsBot Employee Chat",
 		"id": "f9ff2fc3-84cf-4433-b8fc-3a687598818c",
-		"version": "1.0.0.0",
+		"version": "1.1.0.0",
 		"includeClientSideAssets": true,
 		"skipFeatureDeployment": true,
 		"webApiPermissionRequests": [{ "resource": "DocsBot Employee Chat", "scope": "Chat.Access" }]

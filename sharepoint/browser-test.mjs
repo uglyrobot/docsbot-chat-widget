@@ -15,6 +15,7 @@ try {
 	page.setDefaultTimeout(8000)
 	await page.clock.install()
 	let requests = 0
+	let exchanges = 0
 	await page.route('**/*', (route) => {
 		const url = new URL(route.request().url())
 		if (url.pathname.endsWith('.js'))
@@ -26,8 +27,11 @@ try {
 				contentType: 'text/html',
 				body: '<main style="width:800px"></main><aside></aside>'
 			})
-		if (url.pathname === '/api/sharepoint/token')
-			return route.fulfill({ json: { audience: '12345678-1234-1234-1234-123456789abc' } })
+		if (url.pathname === '/api/sharepoint/token') {
+			exchanges++
+			assert.equal(url.searchParams.get('connection'), 'b'.repeat(64))
+			return route.fulfill({ json: { connectionId: 'b'.repeat(64), audience: '12345678-1234-1234-1234-123456789abc' } })
+		}
 		if (url.pathname === '/api/widget/team/bot') {
 			requests++
 			return route.fulfill({ json: { ...mockWidgetConfig, isAgent: true } })
@@ -46,13 +50,14 @@ try {
 		window.make = (selector) => {
 			const part = new exports.default()
 			part.domElement = document.querySelector(selector)
-			part.properties = {}
+			part.properties = { connectionId: 'b'.repeat(64) }
 			part.context = {
 				aadHttpClientFactory: {
 					getClient: async (resource) => {
 						if (!resource.startsWith('api://12345678')) throw Error()
 						return {
-							post: async () => {
+							post: async (url) => {
+								if (new URL(url).searchParams.get('connection') !== 'b'.repeat(64)) throw Error()
 								const expiresAt =
 									Math.floor(Date.now() / 1000) + (window.mode === 'expired' ? -1 : 240)
 								const body = { team_id: 'team', bot_id: 'bot', exp: expiresAt }
@@ -61,6 +66,7 @@ try {
 								return {
 									ok: !['guest', 'tenant', 'group', 'denied'].includes(window.mode),
 									json: async () => ({
+										connectionId: window.mode === 'mismatch' ? 'c'.repeat(64) : 'b'.repeat(64),
 										id: window.mode === 'wrong' ? 'team/other' : 'team/bot',
 										signature:
 											window.mode === 'missing'
@@ -81,6 +87,12 @@ try {
 			return part
 		}
 		window.part = make('main')
+		part.properties = {}
+		part.render()
+	}, code)
+	assert.equal(exchanges, 0)
+	await page.evaluate(() => {
+		part.properties = { connectionId: 'b'.repeat(64) }
 		part.render()
 	}, code)
 	await page.getByText(mockWidgetConfig.labels.firstMessage).waitFor()
@@ -92,7 +104,7 @@ try {
 	assert.equal(await page.locator('#docsbotai-root').count(), 1)
 	await page.evaluate(() => {
 		second.onDispose()
-		part.properties = { height: 450, heading: 'Help', theme: 'dark', welcome: 'Custom welcome' }
+		part.properties = { ...part.properties, height: 450, heading: 'Help', theme: 'dark', welcome: 'Custom welcome' }
 		part.render()
 	})
 	await page.getByText('Custom welcome').waitFor()
@@ -118,7 +130,7 @@ try {
 	await page.clock.fastForward(236000)
 	await page.locator('main button').waitFor()
 	assert.equal(await page.locator('#docsbotai-root').count(), 0)
-	for (const mode of ['guest', 'tenant', 'group', 'denied', 'wrong', 'expired', 'invalid', 'missing']) {
+	for (const mode of ['guest', 'tenant', 'group', 'denied', 'mismatch', 'wrong', 'expired', 'invalid', 'missing']) {
 		await page.evaluate((value) => {
 			window.mode = value
 			part.render()
