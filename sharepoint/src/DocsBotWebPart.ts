@@ -7,13 +7,15 @@ import {
 	PropertyPaneTextField
 } from '@microsoft/sp-property-pane'
 
-interface Display {
+interface WebPartSettings {
+	connectionId?: string
 	heading?: string
 	height?: number
 	theme?: string
 	welcome?: string
 }
 interface Session {
+	connectionId: string
 	id: string
 	signature: string
 	expiresAt: number
@@ -25,7 +27,7 @@ interface Widget {
 	mountSignedInline(host: HTMLElement, props: object): Promise<boolean | void>
 	unmount(): Promise<unknown>
 }
-const endpoint = 'https://docsbot.ai/api/sharepoint/token'
+const tokenUrl = 'https://docsbot.ai/api/sharepoint/token'
 let loading: Promise<Widget> | undefined
 function loadWidget(): Promise<Widget> {
 	const page = window as Window & { DocsBotAI?: Widget }
@@ -44,7 +46,7 @@ function loadWidget(): Promise<Widget> {
 	return loading
 }
 
-export default class DocsBotWebPart extends BaseClientSideWebPart<Display> {
+export default class DocsBotWebPart extends BaseClientSideWebPart<WebPartSettings> {
 	private generation = 0
 	private timer?: number
 	private active?: Widget
@@ -84,9 +86,18 @@ export default class DocsBotWebPart extends BaseClientSideWebPart<Display> {
 	}
 
 	private async connect(current: number): Promise<void> {
+		// Public routing reference only. The exchange validates the signed Entra token.
+		const connection = this.properties.connectionId?.trim()
+		if (!connection || !/^[a-f0-9]{64}$/.test(connection)) {
+			this.domElement.textContent = 'Enter the connection ID from DocsBot Deploy in the web part settings.'
+			window.clearTimeout(this.timer)
+			return
+		}
+		const endpoint = tokenUrl + '?connection=' + connection
 		const info = await fetch(endpoint, { credentials: 'omit', redirect: 'error' })
 		if (!info.ok) throw Error()
-		const { audience } = await info.json()
+		const { audience, connectionId } = await info.json()
+		if (connectionId !== connection || current !== this.generation) throw Error()
 		if (!/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(audience)) throw Error()
 		const client = await this.context.aadHttpClientFactory.getClient('api://' + audience)
 		const result = await client.post(endpoint, AadHttpClient.configurations.v1, {
@@ -100,7 +111,8 @@ export default class DocsBotWebPart extends BaseClientSideWebPart<Display> {
 			!/^[\w-]+\/[\w-]+$/.test(session.id) ||
 			!/^[\w-]+\.[\w-]+\.[\w-]+$/.test(session.signature) ||
 			!/^[a-f0-9]{64}$/.test(session.storageScope) ||
-			!Number.isInteger(session.expiresAt)
+			!Number.isInteger(session.expiresAt) ||
+			session.connectionId !== connection
 		)
 			throw Error()
 		// Response consistency only. DocsBot API verifies the actual signature.
@@ -151,6 +163,15 @@ export default class DocsBotWebPart extends BaseClientSideWebPart<Display> {
 			pages: [
 				{
 					groups: [
+						{
+							groupName: 'Connection',
+							groupFields: [
+								PropertyPaneTextField('connectionId', {
+									label: 'DocsBot connection ID',
+									description: 'Copy this public ID from Deploy → Microsoft SharePoint.'
+								})
+							]
+						},
 						{
 							groupName: 'Display',
 							groupFields: [
