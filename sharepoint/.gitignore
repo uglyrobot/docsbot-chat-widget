@@ -1,0 +1,8 @@
+node_modules/
+lib*/
+temp/
+dist/
+release/
+sharepoint/solution/
+.heft/
+jest-output/
