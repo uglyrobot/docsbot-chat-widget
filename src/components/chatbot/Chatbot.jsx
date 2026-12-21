@@ -3818,6 +3818,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 			)}
 			part="wrapper"
 			data-docsbot-theme={effectiveTheme}
+			data-docsbot-helpdesk={helpdeskActive ? 'true' : undefined}
 			style={{
 				...(mediaMatch.matches && !isEmbeddedBox
 					? {

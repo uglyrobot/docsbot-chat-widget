@@ -118,6 +118,16 @@
 	color: var(--docsbot-text);
 }
 
+// The default light placeholder falls below 4.5:1 on the white input.
+// Scope the higher-contrast secondary text to native support conversations.
+.docsbot-wrapper[data-docsbot-helpdesk='true'] {
+	--docsbot-text-subtle: var(--docsbot-text-muted);
+
+	.docsbot-chat-input::placeholder {
+		opacity: 1;
+	}
+}
+
 .docsbot-chat-input::placeholder,
 .docsbot-chat-credits,
 .docsbot-agent-activity,
