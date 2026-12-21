@@ -1,6 +1,6 @@
 import { HelpdeskControls, HelpdeskUploadButton, useHelpdeskFiles } from './HelpdeskControls';
 import { startHelpdeskRealtime } from '../../utils/helpdeskRealtime.mjs';
-import { helpdeskStorageKey, readHelpdeskSession, isLiveHelpdesk, publicHelpdeskMessages, publicHelpdeskAttachments, safeHelpdeskFilename } from '../../utils/helpdeskSession.mjs';
+import { helpdeskFetch, helpdeskStorageKey, readHelpdeskSession, isLiveHelpdesk, publicHelpdeskMessages, publicHelpdeskAttachments, safeHelpdeskFilename } from '../../utils/helpdeskSession.mjs';
 import { decodeAnswerDelta } from '../../utils/answerDelta.mjs';
 import { preloadOpenUIRenderer } from '../generativeUi/OpenUIResponse';
 import { observeMessageViewport } from '../../utils/observeMessageViewport.mjs';
@@ -1529,7 +1529,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		if (helpdeskInitRef.current) return helpdeskInitRef.current;
 		const generation = helpdeskGenerationRef.current;
 		const promise = (async () => {
-			const response = await fetch(`${apiBaseUrl}/teams/${teamId}/bots/${botId}/helpdesk/sessions`, { method: 'POST', headers: helpdeskHeaders() });
+			const response = await helpdeskFetch(`${apiBaseUrl}/teams/${teamId}/bots/${botId}/helpdesk/sessions`, { method: 'POST', headers: helpdeskHeaders() });
 			if (!response.ok) throw new Error('Helpdesk session failed');
 			const session = await response.json();
 			if (!session?.conversationId || !session?.token || generation !== helpdeskGenerationRef.current) throw new Error('Invalid helpdesk session');
@@ -1578,7 +1578,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	const uploadHelpdeskAttachment = async (file, signal) => {
 		const session = getHelpdeskSession();
 		if (!session || !liveSupport) throw new Error('Helpdesk session unavailable');
-		const response = await fetch(`${helpdeskUrl(session)}/attachments`, {
+		const response = await helpdeskFetch(`${helpdeskUrl(session)}/attachments`, {
 			method: 'POST', signal, body: file, cache: 'no-store',
 			headers: { ...helpdeskHeaders(session), 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name) }
 		});
@@ -1591,7 +1591,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	const downloadHelpdeskAttachment = async (file, conversationId) => {
 		const session = getHelpdeskSession();
 		if (!session || session.conversationId !== conversationId) throw new Error('Helpdesk session unavailable');
-		const response = await fetch(`${helpdeskUrl(session)}/attachments/${encodeURIComponent(file.id)}`, {
+		const response = await helpdeskFetch(`${helpdeskUrl(session)}/attachments/${encodeURIComponent(file.id)}`, {
 			headers: { ...helpdeskHeaders(session), 'Cache-Control': 'no-store' }, cache: 'no-store'
 		});
 		if (!response.ok) throw new Error('File unavailable');
@@ -1611,7 +1611,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		const previous = helpdeskLatestSnapshotRef.current;
 		const revision = previous?.conversationId === session.conversationId ? previous.data.ticket?.updatedAt : null;
 		const url = helpdeskUrl(session) + (revision ? `?revision=${encodeURIComponent(revision)}` : '');
-		const response = await fetch(url, { headers: { ...helpdeskHeaders(session), 'Cache-Control': 'no-store' }, cache: 'no-store', signal: options.signal });
+		const response = await helpdeskFetch(url, { headers: { ...helpdeskHeaders(session), 'Cache-Control': 'no-store' }, cache: 'no-store', signal: options.signal });
 		if (options.isCurrent && !options.isCurrent()) return null;
 		checkHelpdeskResponse(response);
 		const data = await response.json();
@@ -1635,7 +1635,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		if (!session) throw new Error('Helpdesk session unavailable');
 		const openingText = fromError ? details?.trim() : helpdesk.mode === 'ticket' && details?.trim()
 			? await protectTextForRequest(details.trim()) : '';
-		const response = await fetch(helpdeskUrl(session), {
+		const response = await helpdeskFetch(helpdeskUrl(session), {
 			method: 'POST',
 			headers: helpdeskHeaders(session),
 			body: JSON.stringify({ mode: helpdesk.mode, ...(openingText && { details: openingText, clientMessageId }) })
@@ -1658,7 +1658,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		const session = getHelpdeskSession();
 		if (!session || !liveSupport || !['resume', 'continue'].includes(step)) throw new Error('Invalid handoff');
 		const generation = helpdeskGenerationRef.current;
-		const response = await fetch(`${helpdeskUrl(session)}/${step}`, {
+		const response = await helpdeskFetch(`${helpdeskUrl(session)}/${step}`, {
 			method: 'POST', headers: helpdeskHeaders(session), body: JSON.stringify(body), cache: 'no-store'
 		});
 		if (!response.ok) throw new Error('Handoff unavailable');
@@ -1687,7 +1687,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 			refresh: options => refreshHelpdesk(session, options),
 			onError: () => { if (isCurrent()) setHelpdeskError(true); },
 			getGrant: async ({ signal }) => {
-				const response = await fetch(`${helpdeskUrl(session)}/realtime`, {
+				const response = await helpdeskFetch(`${helpdeskUrl(session)}/realtime`, {
 					method: 'POST', headers: helpdeskHeaders(session), cache: 'no-store', signal
 				});
 				if (!response.ok) throw new Error('Realtime unavailable');
@@ -2695,7 +2695,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 						if (image_urls.length || options.audio) throw new Error('Use the support file picker');
 						const clientMessageId = options.userMessageId || uuidv4();
 						const attachmentIds = options.supportFiles?.map(file => file.id) || [];
-						const response = await fetch(`${helpdeskUrl(helpdeskSession)}/messages`, {
+						const response = await helpdeskFetch(`${helpdeskUrl(helpdeskSession)}/messages`, {
 							method: 'POST', headers: helpdeskHeaders(helpdeskSession),
 							body: JSON.stringify({
 								text: question.trim() ? await protectTextForRequest(question) : '',

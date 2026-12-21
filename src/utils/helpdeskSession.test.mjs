@@ -24,3 +24,28 @@ test('attachment descriptors are limited to public replies and names cannot cont
   assert.deepEqual(publicHelpdeskAttachments({type:'reply',sender:'agent',attachments:[file, {id:'',name:'bad'}, {id:'..',name:'traversal'}]}), [{id:'file-id',name:'notes.txt',size:3,mime:'text/plain'}]);
   assert.equal(safeHelpdeskFilename('../folder/file\u0000.html'), '_folder_file_.html');
 });
+
+test('native network calls propagate cancellation and place a deadline on requests without a parent signal', async t => {
+  const { helpdeskFetch } = await import('./helpdeskSession.mjs');
+  const durations = [];
+  const deadlines = [];
+  t.mock.method(AbortSignal, 'timeout', duration => {
+    durations.push(duration);
+    const controller = new AbortController();
+    deadlines.push(controller);
+    return controller.signal;
+  });
+  t.mock.method(globalThis, 'fetch', async (_, opts) => opts);
+  const parent = new AbortController();
+  const read = await helpdeskFetch('/helpdesk', {signal:parent.signal});
+  const grant = await helpdeskFetch('/helpdesk/realtime', {method:'POST'});
+  const file = await helpdeskFetch('/helpdesk/attachments/example', {signal:parent.signal});
+  assert.deepEqual(durations, [12000,12000,60000]);
+  deadlines[1].abort();
+  assert.equal(grant.signal.aborted, true);
+  assert.equal(grant.method, 'POST');
+  assert.equal(read.signal.aborted, false);
+  parent.abort();
+  assert.equal(read.signal.aborted, true);
+  assert.equal(file.signal.aborted, true);
+});

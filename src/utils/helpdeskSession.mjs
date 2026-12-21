@@ -1,3 +1,23 @@
+// Limit native helpdesk requests without imposing any timeout on model streams.
+// Keep the deadline active through response-body reads as well as the headers.
+export function helpdeskFetch(url, options = {}) {
+  const parent = options.signal;
+  const milliseconds = /\/attachments(?:\/|$)/.test(url) ? 60000 : 12000;
+  if (typeof AbortSignal.timeout === 'function' && (!parent || typeof AbortSignal.any === 'function')) {
+    const deadline = AbortSignal.timeout(milliseconds);
+    return fetch(url, {...options, signal: parent ? AbortSignal.any([parent, deadline]) : deadline});
+  }
+  const controller = new AbortController();
+  const cancel = () => controller.abort();
+  if (parent?.aborted) cancel();
+  else parent?.addEventListener('abort', cancel, {once:true});
+  setTimeout(() => {
+    parent?.removeEventListener('abort', cancel);
+    cancel();
+  }, milliseconds);
+  return fetch(url, {...options, signal:controller.signal});
+}
+
 // The visitor capability belongs to one bot and one server-issued conversation.
 export const helpdeskStorageKey = (teamId, botId) => `DocsBot_${teamId}_${botId}_helpdesk`;
 export function readHelpdeskSession(storage, key, conversationId) {
