@@ -243,3 +243,40 @@ test('narrow helpdesk feedback stays readable and actions remain usable', async 
   expect(statusBox.y+statusBox.height).toBeLessThan(inputBox.y);
   expect(await root.locator('.docsbot-wrapper').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
 });
+
+test('an older help desk offers Close for the link without claiming to cancel a pending move', async ({page}) => {
+  await installWidgetMocks(page, {...mockWidgetConfig, isAgent:true, useEscalation:true, helpdesk:{enabled:true,mode:'live'}});
+  const address = 'continue+' + 'a'.repeat(32) + '@reply.example.org';
+  const attempts = [];
+  let ticket = null;
+  await page.route('https://api.docsbot.ai/teams/**/helpdesk/sessions', route => route.fulfill({json:{conversationId:'hd_old-mail',token:'fixture'}}));
+  await page.route('https://api.docsbot.ai/teams/**/conversations/**/helpdesk**', route => {
+    const request = route.request(), path = new URL(request.url()).pathname;
+    if (path.endsWith('/realtime')) return route.fulfill({json:{enabled:false}});
+    if (request.method() === 'POST') {
+      attempts.push(path.split('/helpdesk').at(-1));
+      if (path.endsWith('/continue')) {
+        expect(request.postDataJSON()).toEqual({contactEmail:'guest@example.org'});
+        return route.fulfill({json:{address,expiresAt:new Date(Date.now()+60000).toISOString()}});
+      }
+      ticket = {mode:'live',status:'open',aiPaused:true,canMoveToEmail:true};
+    }
+    return route.fulfill({json:{ticket,messages:[]}});
+  });
+  await page.route('**/helpdesk-harness', route => route.fulfill({contentType:'text/html; charset=utf-8',body:`<html><body><div id="docsbot-widget-embed" style="height:650px"></div><script src="/chat.js"></script><script>window.ready = DocsBotAI.mount({id:'test/helpdesk', options:{isAgent:true}});</script></body></html>`}));
+  await page.goto('/helpdesk-harness'); await page.evaluate(() => window.ready);
+  const root = page.locator('#docsbot-widget-embed'), input = root.locator('textarea');
+  await input.fill('I need support'); await input.press('Enter');
+  await root.getByRole('button',{name:'Contact support'}).click();
+  const tools = root.locator('.docsbot-helpdesk-tools');
+  await tools.locator('summary').press('Enter');
+  await tools.getByRole('button',{name:'Continue by email'}).click();
+  const email = tools.getByLabel('Your email address');
+  await email.fill('guest@example.org'); await email.press('Enter');
+  await expect(tools.getByRole('link')).toHaveAttribute('href','mailto:'+address);
+  await expect(tools.getByRole('button',{name:'Cancel'})).toHaveCount(0);
+  await tools.getByRole('button',{name:'Close',exact:true}).press('Enter');
+  await expect(tools.locator('summary')).toBeFocused();
+  await expect(tools.getByRole('link')).toHaveCount(0);
+  expect(attempts).toEqual(['','/continue']);
+});

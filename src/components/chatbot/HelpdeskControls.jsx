@@ -110,18 +110,37 @@ export function HelpdeskControls({ ticket, replied, uploads, labels, Icon, disab
 			</div>
 		</div>
 	);
+	const canCancel = typeof invite?.cancelId === 'string' && /^[a-f0-9]{64}$/.test(invite.cancelId);
+	const cancelInvitation = async () => {
+		if (!canCancel) return cancel();
+		setBusy(true);
+		setError(false);
+		try {
+			const result = await onAction('continue/cancel', { cancelId: invite.cancelId });
+			if (result?.cancelled !== true) throw new Error();
+			cancel();
+		} catch {
+			// Never imply a copied address has stopped working on a network error.
+			setError(true);
+		} finally {
+			setBusy(false);
+		}
+	};
 	const closeDisclosure = event => {
 		const details = actions.current?.closest('details');
 		if (event.key !== 'Escape' || !details?.open) return;
 		event.preventDefault();
 		event.stopPropagation();
 		details.open = false;
-		cancel();
+		// Collapsing keeps a live invitation available for explicit cancellation.
+		if (busy || canCancel) actions.current?.focus();
+		else cancel();
 	};
 	const offline = ticket.mode === 'ticket';
 	const locked = disabled || busy || uploads.busy;
 	const submit = async event => {
 		event.preventDefault();
+		if (locked || invite) return;
 		const contactEmail = new FormData(event.currentTarget).get('email');
 		setBusy(true);
 		setError(false);
@@ -162,7 +181,7 @@ export function HelpdeskControls({ ticket, replied, uploads, labels, Icon, disab
 						</> : <span>{labels.helpdeskResume}</span>}
 						{error && <span role="alert">{labels.helpdeskError}</span>}
 						{!invite && <button onKeyDown={closeDisclosure} ref={step === 'resume' ? firstField : null} type="submit" disabled={locked}>{labels.continue}</button>}
-						<button type="button" disabled={busy} onKeyDown={closeDisclosure} onClick={cancel}>{invite ? labels.close : labels.cancel}</button>
+						<button type="button" disabled={busy} onKeyDown={closeDisclosure} onClick={cancelInvitation}>{invite && !canCancel ? labels.close : labels.cancel}</button>
 					</form>
 				)}
 			</details>
