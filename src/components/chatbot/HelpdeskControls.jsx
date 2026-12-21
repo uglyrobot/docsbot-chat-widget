@@ -86,9 +86,8 @@ export function HelpdeskControls({ ticket, replied, uploads, labels, Icon, disab
 	const [invite, setInvite] = useState(null);
 	const firstField = useRef(null);
 	const actions = useRef(null);
-	const cancel = () => {
+	const leaveStep = () => {
 		setStep('');
-		setInvite(null);
 		setError(false);
 		actions.current?.focus();
 	};
@@ -98,9 +97,12 @@ export function HelpdeskControls({ ticket, replied, uploads, labels, Icon, disab
 	useEffect(() => {
 		if (!invite) return;
 		const delay = Math.max(0, Date.parse(invite.expiresAt) - Date.now());
-		const timer = setTimeout(() => { setInvite(null); setError(true); }, delay);
+		const timer = setTimeout(() => {
+			setInvite(null);
+			if (step === 'continue') setError(true);
+		}, delay);
 		return () => clearTimeout(timer);
-	}, [invite]);
+	}, [invite, step]);
 	if (ticket?.movedToEmail) return (
 		<div className="docsbot-helpdesk-notice" role="status">
 			<Icon kind="success" />
@@ -110,15 +112,20 @@ export function HelpdeskControls({ ticket, replied, uploads, labels, Icon, disab
 			</div>
 		</div>
 	);
-	const canCancel = typeof invite?.cancelId === 'string' && /^[a-f0-9]{64}$/.test(invite.cancelId);
+	const pending = step === 'continue' && Boolean(invite);
+	const canCancel = pending && typeof invite?.cancelId === 'string' && /^[a-f0-9]{64}$/.test(invite.cancelId);
 	const cancelInvitation = async () => {
-		if (!canCancel) return cancel();
+		if (!canCancel) {
+			setInvite(null);
+			return leaveStep();
+		}
 		setBusy(true);
 		setError(false);
 		try {
 			const result = await onAction('continue/cancel', { cancelId: invite.cancelId });
 			if (result?.cancelled !== true) throw new Error();
-			cancel();
+			setInvite(null);
+			leaveStep();
 		} catch {
 			// Never imply a copied address has stopped working on a network error.
 			setError(true);
@@ -134,13 +141,13 @@ export function HelpdeskControls({ ticket, replied, uploads, labels, Icon, disab
 		details.open = false;
 		// Collapsing keeps a live invitation available for explicit cancellation.
 		if (busy || canCancel) actions.current?.focus();
-		else cancel();
+		else leaveStep();
 	};
 	const offline = ticket.mode === 'ticket';
 	const locked = disabled || busy || uploads.busy;
 	const submit = async event => {
 		event.preventDefault();
-		if (locked || invite) return;
+		if (locked || pending) return;
 		const contactEmail = new FormData(event.currentTarget).get('email');
 		setBusy(true);
 		setError(false);
@@ -180,8 +187,9 @@ export function HelpdeskControls({ ticket, replied, uploads, labels, Icon, disab
 							{invite && <a ref={firstField} onKeyDown={closeDisclosure} href={`mailto:${invite.address}`} dir="ltr">{invite.address}</a>}
 						</> : <span>{labels.helpdeskResume}</span>}
 						{error && <span role="alert">{labels.helpdeskError}</span>}
-						{!invite && <button onKeyDown={closeDisclosure} ref={step === 'resume' ? firstField : null} type="submit" disabled={locked}>{labels.continue}</button>}
-						<button type="button" disabled={busy} onKeyDown={closeDisclosure} onClick={cancelInvitation}>{invite && !canCancel ? labels.close : labels.cancel}</button>
+						{!pending && <button onKeyDown={closeDisclosure} ref={step === 'resume' ? firstField : null} type="submit" disabled={locked}>{labels.continue}</button>}
+						<button type="button" disabled={busy} onKeyDown={closeDisclosure} onClick={pending ? cancelInvitation : leaveStep}>{pending && !canCancel ? labels.close : labels.cancel}</button>
+						{canCancel && <button type="button" disabled={busy} onKeyDown={closeDisclosure} onClick={leaveStep}>{labels.close}</button>}
 					</form>
 				)}
 			</details>
