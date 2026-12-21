@@ -99,7 +99,7 @@ export function HelpdeskControls({ ticket, replied, uploads, labels, Icon, disab
 		const delay = Math.max(0, Date.parse(invite.expiresAt) - Date.now());
 		const timer = setTimeout(() => {
 			setInvite(null);
-			if (step === 'continue') setError(true);
+			if (step === 'continue') setError('expired');
 		}, delay);
 		return () => clearTimeout(timer);
 	}, [invite, step]);
@@ -128,7 +128,7 @@ export function HelpdeskControls({ ticket, replied, uploads, labels, Icon, disab
 			leaveStep();
 		} catch {
 			// Never imply a copied address has stopped working on a network error.
-			setError(true);
+			setError('cancel');
 		} finally {
 			setBusy(false);
 		}
@@ -155,7 +155,8 @@ export function HelpdeskControls({ ticket, replied, uploads, labels, Icon, disab
 			const result = await onAction(step, contactEmail ? { contactEmail } : {});
 			if (step === 'continue') {
 				if (!/^continue\+[a-f0-9]{32}@[a-z0-9.-]+$/.test(result?.address) || !Number.isFinite(Date.parse(result.expiresAt))) throw new Error();
-				setInvite(result);
+				// Keep the sender with the temporary invitation in memory in this tab.
+				setInvite({ ...result, from: contactEmail });
 			}
 		} catch {
 			setError(true);
@@ -183,12 +184,17 @@ export function HelpdeskControls({ ticket, replied, uploads, labels, Icon, disab
 							{!invite && <label>{labels.helpdeskEmailAddress}
 								<input ref={firstField} onKeyDown={closeDisclosure} disabled={locked} name="email" type="email" autoComplete="email" required maxLength={254} />
 							</label>}
-							<span>{labels.helpdeskVerify}</span>
-							{invite && <a ref={firstField} onKeyDown={closeDisclosure} href={`mailto:${invite.address}`} dir="ltr">{invite.address}</a>}
+							{!invite ? <span>{labels.helpdeskVerify}</span> : <>
+								<span>{labels.helpdeskEmailAddress} <strong><bdi dir="ltr">{invite.from}</bdi></strong></span>
+								<strong>{labels.helpdeskInviteTo}</strong>
+								<a ref={error ? null : firstField} onKeyDown={closeDisclosure} href={`mailto:${invite.address}`} dir="ltr">{invite.address}</a>
+								<span>{labels.helpdeskInviteExpires} <time dateTime={invite.expiresAt}>{new Date(invite.expiresAt).toLocaleTimeString()}</time></span>
+							</>}
 						</> : <span>{labels.helpdeskResume}</span>}
-						{error && <span role="alert">{labels.helpdeskError}</span>}
+						{error && <span role="alert">{error === 'expired' || (error === 'cancel' && !pending)
+							? labels.helpdeskInviteExpired : error === 'cancel' ? labels.helpdeskInviteCancelError : labels.helpdeskError}</span>}
 						{!pending && <button onKeyDown={closeDisclosure} ref={step === 'resume' ? firstField : null} type="submit" disabled={locked}>{labels.continue}</button>}
-						<button type="button" disabled={busy} onKeyDown={closeDisclosure} onClick={pending ? cancelInvitation : leaveStep}>{pending && !canCancel ? labels.close : labels.cancel}</button>
+						<button type="button" ref={pending && error ? firstField : null} disabled={busy} onKeyDown={closeDisclosure} onClick={pending ? cancelInvitation : leaveStep}>{pending && !canCancel ? labels.close : labels.cancel}</button>
 						{canCancel && <button type="button" disabled={busy} onKeyDown={closeDisclosure} onClick={leaveStep}>{labels.close}</button>}
 					</form>
 				)}

@@ -244,7 +244,7 @@ test('narrow helpdesk feedback stays readable and actions remain usable', async 
   expect(await root.locator('.docsbot-wrapper').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
 });
 
-test('an older help desk offers Close for the link without claiming to cancel a pending move', async ({page}) => {
+async function emailTransfer(page, current = false) {
   await installWidgetMocks(page, {...mockWidgetConfig, isAgent:true, useEscalation:true, helpdesk:{enabled:true,mode:'live'}});
   const address = 'continue+' + 'a'.repeat(32) + '@reply.example.org';
   const attempts = [];
@@ -257,7 +257,8 @@ test('an older help desk offers Close for the link without claiming to cancel a 
       attempts.push(path.split('/helpdesk').at(-1));
       if (path.endsWith('/continue')) {
         expect(request.postDataJSON()).toEqual({contactEmail:'guest@example.org'});
-        return route.fulfill({json:{address,expiresAt:new Date(Date.now()+60000).toISOString()}});
+        return route.fulfill({json:{address,expiresAt:new Date(Date.now()+60000).toISOString(),
+          ...(current && {cancelId:'b'.repeat(64)})}});
       }
       ticket = {mode:'live',status:'open',aiPaused:true,canMoveToEmail:true};
     }
@@ -274,9 +275,35 @@ test('an older help desk offers Close for the link without claiming to cancel a 
   const email = tools.getByLabel('Your email address');
   await email.fill('guest@example.org'); await email.press('Enter');
   await expect(tools.getByRole('link')).toHaveAttribute('href','mailto:'+address);
+  await expect(tools.getByText('guest@example.org',{exact:true})).toBeVisible();
+  await expect(tools.getByText('Send an email to',{exact:true})).toBeVisible();
+  await expect(tools.locator('time')).toHaveAttribute('datetime',/Z$/);
+  return {tools,attempts,email,address};
+}
+
+test('an older help desk offers Close for the link without claiming to cancel a pending move', async ({page}) => {
+  const {tools,attempts} = await emailTransfer(page);
   await expect(tools.getByRole('button',{name:'Cancel'})).toHaveCount(0);
   await tools.getByRole('button',{name:'Close',exact:true}).press('Enter');
   await expect(tools.locator('summary')).toBeFocused();
   await expect(tools.getByRole('link')).toHaveCount(0);
+  expect(attempts).toEqual(['','/continue']);
+});
+
+test('expiry removes the one-time destination, returns focus and retains human control', async ({page}) => {
+  await page.setViewportSize({width:320,height:680});
+  await page.clock.install();
+  const {tools,attempts,email,address} = await emailTransfer(page,true);
+  await expect(tools.getByRole('button',{name:'Cancel'})).toBeEnabled();
+  await expect(tools.getByRole('link')).toBeFocused();
+  expect(await tools.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
+  await page.clock.fastForward(61000);
+  await expect(tools.getByRole('alert')).toHaveText('This address expired. Enter your email again.');
+  await expect(tools.getByRole('link')).toHaveCount(0);
+  await expect(email).toBeFocused();
+  await expect(tools.getByRole('button',{name:'Continue',exact:true})).toBeEnabled();
+  const stored = await page.evaluate(()=>JSON.stringify([sessionStorage, localStorage]));
+  expect(stored).not.toContain(address);
+  expect(stored).not.toContain('guest@example.org');
   expect(attempts).toEqual(['','/continue']);
 });
