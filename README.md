@@ -4,6 +4,8 @@ Embeddable chat widget to integrate with DocsBot.ai
 
 Full documentation can be found at https://docsbot.ai/docs/embeddable-chat-widget
 
+For SharePoint Online, see the [DocsBot SharePoint setup guide](https://docsbot.ai/documentation/doc/add-a-private-docsbot-to-sharepoint-online) or [download the web part from DocsBot](https://docsbot.ai/api/sharepoint/package/1.1.0.0). Its source and packaging now live [in the site repository](https://github.com/uglyrobot/docsbot-site/tree/main/tools/sharepoint).
+
 ### Reasoning Effort
 
 When using the widget in agent mode with a signed request, you can control the reasoning depth of responses by supplying a `reasoningEffort` option. Valid values are `minimal`, `low`, `medium`, and `high`. The parameter is only sent to the API when `signature` is set.
