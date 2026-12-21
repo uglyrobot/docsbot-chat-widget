@@ -58,6 +58,9 @@ const BotMessage = memo(function BotMessage({
 	isLast,
 	conversationId,
 	onLeadCollectSubmit,
+	onHelpdeskDownload,
+	AttachmentList,
+	helpdeskLabels,
 	...props
 }) {
 	const Content =
@@ -72,6 +75,9 @@ const BotMessage = memo(function BotMessage({
 					onLeadCollectSubmit(message, data, event)
 				}
 			/>
+			{AttachmentList && message.helpdeskAttachments?.length > 0 && (
+				<AttachmentList files={message.helpdeskAttachments} conversationId={conversationId} onDownload={onHelpdeskDownload} labels={helpdeskLabels} />
+			)}
 			{message.options && <Options options={message.options} />}
 		</div>
 	);
