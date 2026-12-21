@@ -1624,6 +1624,32 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		const url = helpdeskUrl(session) + (revision ? `?revision=${encodeURIComponent(revision)}&changes=true` : '');
 		const response = await helpdeskFetch(url, { headers: { ...helpdeskHeaders(session), 'Cache-Control': 'no-store' }, cache: 'no-store', signal: options.signal });
 		if (options.isCurrent && !options.isCurrent()) return null;
+		const owner = getHelpdeskSession();
+		if (owner?.conversationId !== session.conversationId || owner?.token !== session.token) return null;
+		if (response.status === 403 && isNativeConversationId(session.conversationId)) {
+			// An authoritative denial fences the current session. Do not retain
+			// the revoked capability or saved transcript on this browser. Keep
+			// the protected ID until Reset so it can never fall back to AI.
+			interruptHelpdeskTurn();
+			helpdeskGenerationRef.current += 1;
+			helpdeskRealtimeStopRef.current?.();
+			helpdeskSessionRef.current = null;
+			helpdeskLatestSnapshotRef.current = null;
+			helpdeskRetryRef.current = null;
+			uploads.clear();
+			setIsFetching(false);
+			setHelpdeskTicket(null);
+			setHelpdeskSession(null);
+			setHelpdeskAgentReplied(false);
+			setHelpdeskSessionInvalid(true);
+			setHelpdeskError(true);
+			dispatch({ type: 'clear_messages' });
+			try {
+				localStorage.removeItem(helpdeskKey);
+				localStorage.removeItem(`DocsBot_${historyKey}_chatHistory`);
+				localStorage.removeItem(`DocsBot_${historyKey}_localChatHistory`);
+			} catch { /* the embed can disallow storage */ }
+		}
 		checkHelpdeskResponse(response);
 		const data = await response.json();
 		if (options.isCurrent && !options.isCurrent()) return null;
