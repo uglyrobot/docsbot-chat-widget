@@ -40,7 +40,7 @@ function getStart(source, url) {
   const fragment = new URLSearchParams(url.hash.slice(1)).get("t")?.split(",")[0];
   for (const value of [
     fragment,
-    ...["t", "start", "time_continue", "wtime"].map((key) => url.searchParams.get(key)),
+    ...["t", "start", "time_continue", "wtime", "time"].map((key) => url.searchParams.get(key)),
     ...["start", "startTime", "start_time", "timestamp", "time", "seconds"].map((key) => source[key]),
   ]) {
     const parsed = parseTimestampValue(value);
@@ -88,7 +88,7 @@ function getEmbed(url, start) {
   }
   if (/^(?:[a-z0-9-]+\.)?(?:wistia\.(?:com|net)|wi\.st)$/i.test(host)) {
     // /s/ links use a different identifier from the player media ID.
-    const id = path.match(/^\/(?:medias|embed\/iframe)\/([a-z0-9]{10})\/?$/i)?.[1];
+    const id = path.match(/^\/(?:medias|m|embed\/(?:iframe|medias))\/([a-z0-9]{10})\/?$/i)?.[1];
     if (!id) return null;
     const dest = new URL(`https://fast.wistia.net/embed/iframe/${id}`);
     if (second) dest.searchParams.set("time", String(second));
