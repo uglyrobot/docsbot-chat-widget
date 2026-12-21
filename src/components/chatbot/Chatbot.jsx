@@ -3938,6 +3938,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 
 							<div
 								className="docsbot-chat-message-container"
+								// eslint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- A scrollable log must support keyboard scrolling even when no messages contain links.
 								tabIndex={helpdeskActive ? 0 : undefined}
 								ref={ref}
 								role="log"

@@ -110,6 +110,14 @@ export function HelpdeskControls({ ticket, replied, uploads, labels, Icon, disab
 			</div>
 		</div>
 	);
+	const closeDisclosure = event => {
+		const details = actions.current?.closest('details');
+		if (event.key !== 'Escape' || !details?.open) return;
+		event.preventDefault();
+		event.stopPropagation();
+		details.open = false;
+		cancel();
+	};
 	const offline = ticket.mode === 'ticket';
 	const locked = disabled || busy || uploads.busy;
 	const submit = async event => {
@@ -131,13 +139,8 @@ export function HelpdeskControls({ ticket, replied, uploads, labels, Icon, disab
 	};
 	return (
 		<div className="docsbot-helpdesk-tools">
-			<details onKeyDown={event => {
-				if (event.key === 'Escape') {
-					event.currentTarget.open = false;
-					cancel();
-				}
-			}}>
-				<summary ref={actions}>
+			<details>
+				<summary ref={actions} onKeyDown={closeDisclosure}>
 					<span className="docsbot-helpdesk-notice-icon"><Icon kind={offline || replied ? 'success' : 'waiting'} /></span>
 					<span className="docsbot-helpdesk-channel" role="status">
 						<span>{offline ? labels.ticketSubmitted : replied ? labels.helpdeskTeam : labels.waitingForAgent}</span>
@@ -146,20 +149,20 @@ export function HelpdeskControls({ ticket, replied, uploads, labels, Icon, disab
 					<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="m4 7 5 5 5-5"/></svg>
 				</summary>
 				{!step ? <div className="docsbot-helpdesk-choices">
-					{ticket.canMoveToEmail && <button type="button" disabled={locked} onClick={() => setStep('continue')}>{labels.helpdeskEmail}</button>}
-					<button type="button" disabled={locked} onClick={() => setStep('resume')}>{labels.helpdeskResume}</button>
+					{ticket.canMoveToEmail && <button type="button" disabled={locked} onKeyDown={closeDisclosure} onClick={() => setStep('continue')}>{labels.helpdeskEmail}</button>}
+					<button type="button" disabled={locked} onKeyDown={closeDisclosure} onClick={() => setStep('resume')}>{labels.helpdeskResume}</button>
 				</div> : (
 					<form onSubmit={submit} className="docsbot-helpdesk-choices">
 						{step === 'continue' ? <>
 							{!invite && <label>{labels.helpdeskEmailAddress}
-								<input ref={firstField} disabled={locked} name="email" type="email" autoComplete="email" required maxLength={254} />
+								<input ref={firstField} onKeyDown={closeDisclosure} disabled={locked} name="email" type="email" autoComplete="email" required maxLength={254} />
 							</label>}
 							<span>{labels.helpdeskVerify}</span>
-							{invite && <a ref={firstField} href={`mailto:${invite.address}`} dir="ltr">{invite.address}</a>}
+							{invite && <a ref={firstField} onKeyDown={closeDisclosure} href={`mailto:${invite.address}`} dir="ltr">{invite.address}</a>}
 						</> : <span>{labels.helpdeskResume}</span>}
 						{error && <span role="alert">{labels.helpdeskError}</span>}
-						{!invite && <button ref={step === 'resume' ? firstField : null} type="submit" disabled={locked}>{labels.continue}</button>}
-						<button type="button" disabled={busy} onClick={cancel}>{invite ? labels.close : labels.cancel}</button>
+						{!invite && <button onKeyDown={closeDisclosure} ref={step === 'resume' ? firstField : null} type="submit" disabled={locked}>{labels.continue}</button>}
+						<button type="button" disabled={busy} onKeyDown={closeDisclosure} onClick={cancel}>{invite ? labels.close : labels.cancel}</button>
 					</form>
 				)}
 			</details>
