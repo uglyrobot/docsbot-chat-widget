@@ -108,6 +108,10 @@ test("builds provider embeds from supported website citations", () => {
     "https://www.loom.com/embed/1234567890abcdef1234567890abcdef?t=10s");
   assert.equal(get("https://acme.wistia.com/medias/123456789a?wtime=10.5").src,
     "https://fast.wistia.net/embed/iframe/123456789a?time=10");
+  assert.equal(get("https://acme.wistia.com/m/123456789a?wtime=10").src,
+    "https://fast.wistia.net/embed/iframe/123456789a?time=10");
+  assert.equal(get("https://fast.wistia.net/embed/iframe/123456789a?time=10").src,
+    "https://fast.wistia.net/embed/iframe/123456789a?time=10");
   assert.equal(get("https://acme.wistia.com/s/8dvf1ohu9s0mhiq"), null);
 });
 
