@@ -123,6 +123,13 @@
 .docsbot-wrapper[data-docsbot-helpdesk='true'] {
 	--docsbot-text-subtle: var(--docsbot-text-muted);
 
+	// Different easing on the text and the surface leaves unreadable frames
+	// when the host switches themes during support. Change both atomically.
+	.docsbot-chat-inner-container,
+	.docsbot-chat-credits a {
+		transition: none;
+	}
+
 	.docsbot-chat-input::placeholder {
 		opacity: 1;
 	}
