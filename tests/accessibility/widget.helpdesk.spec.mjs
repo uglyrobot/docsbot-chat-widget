@@ -27,9 +27,10 @@ for (const mode of ['live', 'ticket']) test(`protected ${mode} escalation routes
     aiRequests++;
     expect(route.request().headers()['x-helpdesk-token']).toBe('visitor-secret');
     expect(route.request().postDataJSON().conversationId).toBe('hd_server-conversation');
+    expect(route.request().postDataJSON()).not.toHaveProperty('helpdesk_token');
     await route.fallback();
   });
-  await page.route('**/helpdesk-harness', route => route.fulfill({contentType:'text/html',body:`<html><body><div id="docsbot-widget-embed" style="height:650px"></div><script src="/chat.js"></script><script>window.ready = DocsBotAI.mount({id:'test/helpdesk', options:{isAgent:true}});</script></body></html>`}));
+  await page.route('**/helpdesk-harness', route => route.fulfill({contentType:'text/html; charset=utf-8',body:`<html><body><div id="docsbot-widget-embed" style="height:650px"></div><script src="/chat.js"></script><script>window.ready = DocsBotAI.mount({id:'test/helpdesk', options:{isAgent:true}});</script></body></html>`}));
   await page.goto('/helpdesk-harness'); await page.evaluate(() => window.ready);
   const root = page.locator('#docsbot-widget-embed'), input = root.locator('textarea');
   await input.fill('I need support'); await input.press('Enter');
@@ -49,7 +50,14 @@ for (const mode of ['live', 'ticket']) test(`protected ${mode} escalation routes
   await expect(root.getByText('Operator reply')).toHaveCount(1);
   expect(sessions).toBe(1);
   ticket = {mode,status:'resolved',aiPaused:false};
+  // A reply typed while the team owned the thread needs an explicit new send
+  // when the server discovers ownership changed during composition.
+  await expect(root.locator('.docsbot-helpdesk-tools')).toBeVisible();
   await input.fill('Back to AI'); await input.press('Enter');
+  await expect(root.getByText(/back with the AI assistant/)).toBeVisible();
+  await expect(input).toHaveValue('Back to AI');
+  expect(aiRequests).toBe(1);
+  await input.press('Enter');
   await expect.poll(() => aiRequests).toBe(2);
 });
 
@@ -69,7 +77,7 @@ test('takeover during an AI stream restores the visitor draft for human retry', 
     ticket = {mode:'live',status:'open',aiPaused:true};
     await route.fulfill({contentType:'text/event-stream',body:'event: stream\ndata: Partial response\n\nevent: error\ndata: {"code":"HELPDESK_AI_PAUSED"}\n\n'});
   });
-  await page.route('**/takeover-harness', route => route.fulfill({contentType:'text/html',body:`<html><body><div id="docsbot-widget-embed" style="height:650px"></div><script src="/chat.js"></script><script>window.ready = DocsBotAI.mount({id:'test/takeover',options:{isAgent:true}});</script></body></html>`}));
+  await page.route('**/takeover-harness', route => route.fulfill({contentType:'text/html; charset=utf-8',body:`<html><body><div id="docsbot-widget-embed" style="height:650px"></div><script src="/chat.js"></script><script>window.ready = DocsBotAI.mount({id:'test/takeover',options:{isAgent:true}});</script></body></html>`}));
   await page.goto('/takeover-harness'); await page.evaluate(() => window.ready);
   const root = page.locator('#docsbot-widget-embed'), input = root.locator('textarea');
   await input.fill('Need a person'); await input.press('Enter');
@@ -89,7 +97,7 @@ test('expired protected session offers reset and never downgrades to AI', async 
   await page.route('https://api.docsbot.ai/teams/**/helpdesk/sessions', route => { sessionRequests++; return route.fulfill({status:500}); });
   await page.route('https://api.docsbot.ai/teams/**/conversations/**/helpdesk**', route => route.fulfill({status:404,json:{error:'expired'}}));
   await page.route('https://api.docsbot.ai/teams/**/chat-agent', route => { aiRequests++; return route.fulfill({status:500}); });
-  await page.route('**/expired-harness', route => route.fulfill({contentType:'text/html',body:`<html><body><div id="docsbot-widget-embed" style="height:650px"></div><script src="/chat.js"></script><script>window.ready = DocsBotAI.mount({id:'test/expired',options:{isAgent:true}});</script></body></html>`}));
+  await page.route('**/expired-harness', route => route.fulfill({contentType:'text/html; charset=utf-8',body:`<html><body><div id="docsbot-widget-embed" style="height:650px"></div><script src="/chat.js"></script><script>window.ready = DocsBotAI.mount({id:'test/expired',options:{isAgent:true}});</script></body></html>`}));
   await page.goto('/expired-harness'); await page.evaluate(() => window.ready);
   const root = page.locator('#docsbot-widget-embed'), input = root.locator('textarea');
   await input.fill('Hello'); await input.press('Enter');
@@ -108,7 +116,7 @@ test('lead capture uses the protected conversation capability without exposing i
     lead = {url:route.request().url(), headers:route.request().headers(), body:route.request().postDataJSON()};
     return route.fulfill({json:{}});
   });
-  await page.route('**/lead-harness', route => route.fulfill({contentType:'text/html',body:`<html><body><div id="docsbot-widget-embed" style="height:650px"></div><script src="/chat.js"></script><script>window.ready = DocsBotAI.mount({id:'test/lead',options:{isAgent:true}});</script></body></html>`}));
+  await page.route('**/lead-harness', route => route.fulfill({contentType:'text/html; charset=utf-8',body:`<html><body><div id="docsbot-widget-embed" style="height:650px"></div><script src="/chat.js"></script><script>window.ready = DocsBotAI.mount({id:'test/lead',options:{isAgent:true}});</script></body></html>`}));
   await page.goto('/lead-harness'); await page.evaluate(() => window.ready);
   const root = page.locator('#docsbot-widget-embed'), input = root.locator('textarea');
   await input.fill('A question'); await input.press('Enter');
@@ -140,7 +148,7 @@ test('public reply attachments download with capability and private notes stay h
     {id:'public-1',type:'reply',sender:'agent',text:'',attachments:[{id:'file-1',name:'../report.html',size:23,mime:'text/html'}]},
     {id:'private-1',type:'note',sender:'agent',text:'Private note',attachments:[{id:'secret-file',name:'private.txt',size:5,mime:'text/plain'}]}
   ]}}));
-  await page.route('**/files-harness', route => route.fulfill({contentType:'text/html',body:`<html><body><div id="docsbot-widget-embed" style="height:650px"></div><script src="/chat.js"></script><script>window.ready = DocsBotAI.mount({id:'test/files',signature:'bot-signature',options:{isAgent:true}});</script></body></html>`}));
+  await page.route('**/files-harness', route => route.fulfill({contentType:'text/html; charset=utf-8',body:`<html><body><div id="docsbot-widget-embed" style="height:650px"></div><script src="/chat.js"></script><script>window.ready = DocsBotAI.mount({id:'test/files',signature:'bot-signature',options:{isAgent:true}});</script></body></html>`}));
   await page.goto('/files-harness'); await page.evaluate(() => window.ready);
   const root = page.locator('#docsbot-widget-embed');
   const fileButton = root.getByRole('button',{name:'_report.html'});
@@ -185,7 +193,7 @@ test('realtime invalidations refresh protected snapshots without healthy idle po
     if (snapshots===2) await snapshotGate;
     await route.fulfill({json:{ticket:null,messages:[]}});
   });
-  await page.route('**/realtime-harness', route => route.fulfill({contentType:'text/html',body:`<html><body><div id="docsbot-widget-embed" style="height:650px"></div><script src="/chat.js"></script><script>window.ready=DocsBotAI.mount({id:'test/realtime',options:{isAgent:true}});</script></body></html>`}));
+  await page.route('**/realtime-harness', route => route.fulfill({contentType:'text/html; charset=utf-8',body:`<html><body><div id="docsbot-widget-embed" style="height:650px"></div><script src="/chat.js"></script><script>window.ready=DocsBotAI.mount({id:'test/realtime',options:{isAgent:true}});</script></body></html>`}));
   await page.goto('/realtime-harness'); await page.evaluate(() => window.ready);
   await expect.poll(() => snapshots).toBe(1);
   await expect.poll(() => grants).toBe(1);
@@ -215,7 +223,7 @@ test('narrow helpdesk feedback stays readable and actions remain usable', async 
     if(route.request().method()==='POST') { attempts++; if(attempts===1)return route.fulfill({status:503}); ticket={mode:'live',status:'open',aiPaused:true}; }
     return route.fulfill({json:{ticket,messages:[]}});
   });
-  await page.route('**/layout-harness',route=>route.fulfill({contentType:'text/html',body:`<html><body style="margin:0"><div id="docsbot-widget-embed" style="width:320px;height:700px"></div><script src="/chat.js"></script><script>window.ready=DocsBotAI.mount({id:'test/layout',options:{isAgent:true}});</script></body></html>`}));
+  await page.route('**/layout-harness',route=>route.fulfill({contentType:'text/html; charset=utf-8',body:`<html><body style="margin:0"><div id="docsbot-widget-embed" style="width:320px;height:700px"></div><script src="/chat.js"></script><script>window.ready=DocsBotAI.mount({id:'test/layout',options:{isAgent:true}});</script></body></html>`}));
   await page.goto('/layout-harness'); await page.evaluate(()=>window.ready);
   const root=page.locator('#docsbot-widget-embed'), input=root.locator('textarea');
   await input.fill('I need support'); await input.press('Enter');

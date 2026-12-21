@@ -1,4 +1,4 @@
-import { createRef, memo, useEffect, useState } from 'react';
+import { createRef, Fragment, memo, useEffect, useState } from 'react';
 import { BotChatMessageContent } from '../botChatMessage/BotChatMessage';
 import { LeadCollectMessage } from '../leadCollectMessage/LeadCollectMessage';
 import { Options } from '../options/Options';
@@ -63,6 +63,16 @@ const BotMessage = memo(function BotMessage({
 	helpdeskLabels,
 	...props
 }) {
+	// Human replies are plain text. Don't run bot markdown, ratings or UI actions.
+	if (message.type === 'helpdesk_reply') return (
+		<div ref={props.messageBoxRef} className="docsbot-helpdesk-reply">
+			<strong>{helpdeskLabels.helpdeskTeam}</strong>
+			{message.message && <div dir="auto">{message.message}</div>}
+			{AttachmentList && message.helpdeskAttachments?.length > 0 && (
+				<AttachmentList files={message.helpdeskAttachments} conversationId={conversationId} onDownload={onHelpdeskDownload} labels={helpdeskLabels} />
+			)}
+		</div>
+	);
 	const Content =
 		message.type === 'lead_collect' ? LeadPrompt : BotChatMessageContent;
 	return (
@@ -120,15 +130,21 @@ export const ConversationMessages = memo(function ConversationMessages({
 		const messageBoxRef = messagesRefs.current[message.id];
 		if (message.variant !== 'chatbot') {
 			return (
+				<Fragment key={key}>
 				<UserMessage
-					key={key}
 					loading={message.loading}
-					message={message.message}
+					message={message.message || (message.helpdeskAttachments?.length ? botProps.helpdeskLabels.helpdeskAttach : '')}
 					imageUrls={message.imageUrls}
 					audio={message.audio}
 					messageBoxRef={messageBoxRef}
 					consecutive={previous?.variant === 'user'}
 				/>
+				{botProps.AttachmentList && message.helpdeskAttachments?.length > 0 && (
+					<div className="docsbot-helpdesk-sent">
+						<botProps.AttachmentList files={message.helpdeskAttachments} conversationId={message.conversationId} onDownload={botProps.onHelpdeskDownload} labels={botProps.helpdeskLabels} />
+					</div>
+				)}
+				</Fragment>
 			);
 		}
 

@@ -13,7 +13,7 @@ async function mount(page, width, height, scenario) {
   await page.route('https://api.docsbot.ai/teams/**/bots/**/support/**',r=>r.fulfill({json:{}}));
   await page.route('https://api.docsbot.ai/teams/**/conversations/**/escalate',route=>route.fulfill({json:{}}));
   const options={isAgent:true,useEscalation:true,labels:{helpdeskError:error},...(scenario==='select'?{leadCollect:{enabled:true,mode:'before_escalation',fields:[{key:'size',label:'Unternehmensgröße',type:'select',required:true,placeholder:'Bitte wählen Sie eine passende Unternehmensgröße aus',options:[{value:'a',label:'Ein besonders langer beschreibender Auswahlwert'}]}]}}:{})};
-  await page.route('**/controls-harness',route=>route.fulfill({contentType:'text/html',body:`<html><head><meta charset="utf-8"></head><body style="margin:0"><div id="docsbot-widget-embed" style="width:${width}px;height:${height}px"></div><script src="/chat.js"></script><script>window.called=0;window.ready=DocsBotAI.mount({id:'test/controls',supportCallback:e=>{window.called++;e.preventDefault()},options:${JSON.stringify(options)}});</script></body></html>`}));
+  await page.route('**/controls-harness',route=>route.fulfill({contentType:'text/html; charset=utf-8',body:`<html><head><meta charset="utf-8"></head><body style="margin:0"><div id="docsbot-widget-embed" style="width:${width}px;height:${height}px"></div><script src="/chat.js"></script><script>window.called=0;window.ready=DocsBotAI.mount({id:'test/controls',supportCallback:e=>{window.called++;e.preventDefault()},options:${JSON.stringify(options)}});</script></body></html>`}));
   await page.goto('/controls-harness'); await page.evaluate(()=>window.ready);
   const root=page.locator('#docsbot-widget-embed');
   await root.locator('textarea').fill('Ich brauche support'); await root.locator('textarea').press('Enter');
@@ -84,7 +84,7 @@ for (const voice of [false,true]) {
       window.MediaRecorder=class {};
     });
     await installWidgetMocks(page,{...mockWidgetConfig,isAgent:true,useEscalation:true,useImageUpload:true,useAudioUpload:true,useVoiceAgent:voice,helpdesk:{enabled:false,mode:'live'}});
-    await page.route('**/composer-harness',route=>route.fulfill({contentType:'text/html',body:`<html><head><meta charset="utf-8"></head><body style="margin:0"><div id="docsbot-widget-embed" style="width:320px;height:420px"></div><script src="/chat.js"></script><script>window.ready=DocsBotAI.mount({id:'test/composer',options:{isAgent:true,useImageUpload:true,useAudioUpload:true,useVoiceAgent:${voice}}});</script></body></html>`}));
+    await page.route('**/composer-harness',route=>route.fulfill({contentType:'text/html; charset=utf-8',body:`<html><head><meta charset="utf-8"></head><body style="margin:0"><div id="docsbot-widget-embed" style="width:320px;height:420px"></div><script src="/chat.js"></script><script>window.ready=DocsBotAI.mount({id:'test/composer',options:{isAgent:true,useImageUpload:true,useAudioUpload:true,useVoiceAgent:${voice}}});</script></body></html>`}));
     await page.goto('/composer-harness'); await page.evaluate(()=>window.ready);
     const root=page.locator('#docsbot-widget-embed'), image=root.getByRole('button',{name:'Upload image'}), mic=root.getByRole('button',{name:'Record voice message'}), action=root.getByRole('button',{name:voice?'Start voice call':'Submit'}), input=root.locator('textarea');
     await expect(image).toBeVisible(); await expect(mic).toBeVisible(); await expect(action).toBeVisible();

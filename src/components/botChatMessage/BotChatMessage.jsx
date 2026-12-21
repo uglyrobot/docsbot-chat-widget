@@ -333,6 +333,8 @@ export const BotChatMessageContent = ({
 	isTidyCalScriptReady,
 	onEndVoiceCall,
 	onSendVoiceUserText,
+	nativeTicket,
+	nativeHandoff,
 	onNativeEscalate
 }) => {
 	const [rating, setRating] = useState(payload.rating || 0);
@@ -373,6 +375,8 @@ export const BotChatMessageContent = ({
 	const [supportError, setSupportError] = useState(false);
 	const [supportResolved, setSupportResolved] = useState(false);
 	const supportControlsRef = useRef(null);
+	const supportDetails = useRef('');
+	const supportIntake = useRef(null);
 	useEffect(() => {
 		if (payload.type !== 'support_escalation' || !payload.isLast || supportResolved) return;
 		const frame = requestAnimationFrame(() => revealWidgetControl(chatContainerRef?.current, supportControlsRef.current));
@@ -546,7 +550,12 @@ export const BotChatMessageContent = ({
 		setIsSupportLoading(true);
 		if (onNativeEscalate) {
 			try {
-				await onNativeEscalate();
+				// Keep the redacted question when the model failed before writing history.
+				const details = payload.helpdeskQuestion || (nativeTicket ? supportDetails.current.trim() : '');
+				if (!supportIntake.current || supportIntake.current.details !== details) {
+					supportIntake.current = { details, fromError: Boolean(payload.helpdeskQuestion), clientMessageId: uuidv4() };
+				}
+				await onNativeEscalate(supportIntake.current);
 				setSupportError(false);
 				setSupportResolved(true);
 			} catch {
@@ -840,7 +849,9 @@ export const BotChatMessageContent = ({
 		if (
 			pendingLeadCapture?.trigger &&
 			pendingLeadCapture?.type === 'support' &&
-			payload.type === 'support_escalation'
+			(pendingLeadCapture.nativePromptId
+				? onNativeEscalate && pendingLeadCapture.nativePromptId === payload.id && !nativeHandoff && !supportResolved
+				: payload.type === 'support_escalation')
 		) {
 			runSupportCallback(
 				null,
@@ -1632,7 +1643,7 @@ export const BotChatMessageContent = ({
 				payload.isLast &&
 				!(payload.voiceCall && voiceEscalationResolved) &&
 				payload.type == 'support_escalation' &&
-				!supportResolved &&
+				!supportResolved && !nativeHandoff &&
 				(onNativeEscalate || supportLink ||
 					(supportCallback &&
 						typeof supportCallback === 'function')) && (
@@ -1645,6 +1656,19 @@ export const BotChatMessageContent = ({
 							)}
 							ref={supportControlsRef}
 						>
+							{nativeTicket && onNativeEscalate && (
+								<label className="docsbot-helpdesk-details">{labels.helpdeskDetails}
+									<input type="text" maxLength={2000} defaultValue={supportDetails.current}
+										disabled={isSupportLoading} dir="auto"
+										onChange={event => { supportDetails.current = event.target.value; }}
+										onKeyDown={event => {
+											if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+												event.preventDefault();
+												supportControlsRef.current?.querySelector('.docsbot-helpdesk-action-primary')?.click();
+											}
+										}} />
+								</label>
+							)}
 							{supportError && <div className="docsbot-helpdesk-inline-error" role="alert"><svg className="docsbot-helpdesk-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16.5h.01"/></svg><span>{labels.helpdeskError}</span></div>}
 							<button
 								type="button"
@@ -1666,6 +1690,7 @@ export const BotChatMessageContent = ({
 											typeof onLeadCollectRequest ===
 												'function' &&
 											onLeadCollectRequest({
+												nativePromptId: onNativeEscalate ? payload.id : undefined,
 												history
 											});
 										if (didOpen) {
@@ -1763,9 +1788,8 @@ export const BotChatMessageContent = ({
 					(payload.sources && payload.sources.length == 0)) &&
 				(payload.sources || payload.couldAnswer === false)) ||
 			(shouldShowErrorSupportButton(payload) &&
-				(supportLink ||
-					(supportCallback &&
-						typeof supportCallback === 'function'))) ? (
+				(onNativeEscalate ? !nativeHandoff && !supportResolved :
+					supportLink || typeof supportCallback === 'function')) ? (
 				<div
 					className={clsx(
 						'docbot-chat-bot-message-rate',
@@ -1774,9 +1798,11 @@ export const BotChatMessageContent = ({
 				>
 					<button
 						type="button"
-						onClick={(e) =>
-							runSupportCallback(e, chatHistory || [])
-						}
+						onClick={(e) => {
+							if (onNativeEscalate && leadCollectMode === 'before_escalation' &&
+								onLeadCollectRequest?.({ history: chatHistory || [], nativePromptId: payload.id })) return;
+							runSupportCallback(e, chatHistory || []);
+						}}
 						disabled={isSupportLoading}
 						className="docsbot-support-button"
 					>
@@ -1786,6 +1812,7 @@ export const BotChatMessageContent = ({
 							<span dir="auto">{labels.getSupport}</span>
 						)}
 					</button>
+					{onNativeEscalate && supportError && <div role="alert" className="docsbot-helpdesk-inline-error">{labels.helpdeskError}</div>}
 				</div>
 			) : null}
 		</>

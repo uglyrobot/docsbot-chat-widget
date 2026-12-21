@@ -180,3 +180,127 @@
 .docsbot-wrapper .docsbot-chat-input-form:not(.has-disabled-submit):has(.docsbot-image-upload-btn) .docsbot-live-voice-btn,
 .docsbot-wrapper .docsbot-chat-input-form:not(.has-disabled-submit):has(.docsbot-audio-record-btn) .docsbot-live-voice-btn { right: 82px; }
 .docsbot-wrapper .docsbot-chat-input-form:not(.has-disabled-submit):has(.docsbot-image-upload-btn):has(.docsbot-audio-record-btn) .docsbot-live-voice-btn { right: 114px; }
+
+/* Keep the current channel and its controls visible above the message field. */
+.docsbot-wrapper .docsbot-helpdesk-tools {
+  max-height: min(310px, 38dvh);
+  overflow-y: auto;
+  margin-block-end: 8px;
+  padding: 3px;
+  border-radius: 14px;
+  border: 1px solid var(--docsbot-border-subtle);
+  background: var(--docsbot-surface-subtle);
+  color: var(--docsbot-text);
+  font-size: 13px;
+  line-height: 1.45;
+  overflow-wrap: anywhere;
+}
+.docsbot-wrapper .docsbot-helpdesk-tools summary {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-height: 44px;
+  padding: 4px 9px;
+  cursor: pointer;
+  list-style: none;
+  border-radius: 10px;
+}
+.docsbot-wrapper .docsbot-helpdesk-tools summary::-webkit-details-marker { display: none; }
+.docsbot-wrapper .docsbot-helpdesk-tools summary > svg { flex: none; }
+.docsbot-wrapper .docsbot-helpdesk-tools details[open] summary > svg { transform: rotate(180deg); }
+.docsbot-wrapper .docsbot-helpdesk-channel { display: grid; gap: 2px; flex: 1; font-weight: 600; }
+.docsbot-wrapper .docsbot-helpdesk-channel small { font-size: 12px; font-weight: normal; }
+.docsbot-wrapper .docsbot-helpdesk-choices,
+.docsbot-wrapper .docsbot-helpdesk-pending {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+  padding: 5px 8px 8px;
+}
+.docsbot-wrapper .docsbot-helpdesk-choices > :not(button) { flex-basis: 100%; min-width: 0; }
+.docsbot-theme-root .docsbot-wrapper .docsbot-helpdesk-tools button {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  text-align: start;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--docsbot-border);
+  color: var(--docsbot-text);
+  background: var(--docsbot-surface-elevated);
+  font: inherit;
+  font-weight: 550;
+  max-width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  height: auto;
+  white-space: normal;
+  cursor: pointer;
+}
+.docsbot-theme-root .docsbot-wrapper .docsbot-helpdesk-tools button[type=submit] {
+  color: var(--docsbot-color-main-contrast);
+  background: var(--docsbot-color-main);
+}
+.docsbot-wrapper .docsbot-helpdesk-choices a { text-decoration: underline; color: inherit; user-select: all; }
+.docsbot-wrapper .docsbot-helpdesk-tools button:disabled { opacity: .65; cursor: default; }
+.docsbot-wrapper .docsbot-helpdesk-tools progress { width: 100%; height: 5px; }
+.docsbot-wrapper .docsbot-helpdesk-tools button span:first-child { text-overflow: ellipsis; overflow: hidden; white-space: nowrap; }
+.docsbot-wrapper .docsbot-helpdesk-tools [role=alert] { color: var(--docsbot-danger-text); }
+.docsbot-wrapper .docsbot-helpdesk-details,
+.docsbot-wrapper .docsbot-helpdesk-choices label {
+  display: grid;
+  gap: 5px;
+  flex: 1 1 100%;
+  min-width: 0;
+  text-align: start;
+  font-size: 13px;
+  color: var(--docsbot-text);
+}
+.docsbot-theme-root .docsbot-wrapper .docsbot-helpdesk-details input,
+.docsbot-theme-root .docsbot-wrapper .docsbot-helpdesk-choices input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  padding: 8px 10px;
+  border: 1px solid var(--docsbot-border);
+  border-radius: 10px;
+  color: var(--docsbot-text);
+  background: var(--docsbot-surface-elevated);
+  font-size: 16px;
+}
+.docsbot-theme-root .docsbot-wrapper :is(.docsbot-helpdesk-tools, .docsbot-helpdesk-details) :is(summary, a, button, input):focus-visible {
+  outline: 2px solid var(--docsbot-focus-ring);
+  outline-offset: 1px;
+}
+.docsbot-wrapper .docsbot-helpdesk-reply {
+  width: fit-content;
+  max-width: 92%;
+  padding: 11px 15px;
+  margin-block: 10px;
+  background: var(--docsbot-surface-subtle);
+  border: 1px solid var(--docsbot-border-subtle);
+  border-radius: 15px;
+  color: var(--docsbot-text);
+  font-size: 15px;
+  line-height: 1.5;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.docsbot-wrapper .docsbot-helpdesk-reply strong {
+  display: block;
+  font-size: 12px;
+  margin-block-end: 4px;
+}
+.docsbot-wrapper .docsbot-helpdesk-sent { display: flex; justify-content: flex-end; }
+
+/* Reserve two full targets without changing the media controls on AI chat. */
+.docsbot-wrapper .docsbot-chat-input-form .docsbot-helpdesk-attach {
+  width: 44px;
+  height: 44px;
+  bottom: 3px;
+  color: var(--docsbot-text);
+}
+.docsbot-wrapper .docsbot-chat-input-form:has(.docsbot-helpdesk-attach) .docsbot-chat-input {
+  padding-inline-end: 100px;
+}

@@ -1,3 +1,4 @@
+import { HelpdeskControls, HelpdeskUploadButton, useHelpdeskFiles } from './HelpdeskControls';
 import { startHelpdeskRealtime } from '../../utils/helpdeskRealtime.mjs';
 import { helpdeskStorageKey, readHelpdeskSession, isLiveHelpdesk, publicHelpdeskMessages, publicHelpdeskAttachments, safeHelpdeskFilename } from '../../utils/helpdeskSession.mjs';
 import { decodeAnswerDelta } from '../../utils/answerDelta.mjs';
@@ -249,6 +250,24 @@ const HelpdeskAttachments = ({ files, conversationId, onDownload, labels }) => {
 };
 
 export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
+	// Embedded pages can disallow storage. Keep the visitor capability scoped
+	// to this widget instance if the browser denies access.
+	const [localStorage] = useState(() => {
+		try {
+			const storage = window.localStorage;
+			storage.getItem('DocsBot_storage_check');
+			return storage;
+		} catch {
+			const memory = new Map();
+			return {
+				get length() { return memory.size; },
+				key: index => Array.from(memory.keys())[index] ?? null,
+				getItem: key => memory.get(key) ?? null,
+				setItem: (key, value) => memory.set(key, String(value)),
+				removeItem: key => memory.delete(key)
+			};
+		}
+	});
 	const [chatInput, setChatInput] = useState('');
 	const [selectedImages, setSelectedImages] = useState([]);
 	const [imageUrls, setImageUrls] = useState([]);
@@ -281,7 +300,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		useFeedback, // If feedback collection is enabled
 		useEscalation, // If escalation collection is enabled
 		helpdesk,
-		useImageUpload, // If image upload is enabled
+		useImageUpload: configuredImageUpload, // If image upload is enabled
 		useAudioUpload, // If audio message recording is enabled
 		useVoiceAgent, // Server-gated browser Realtime voice calling
 		useWebSearch, // If agent web search tool is enabled (API)
@@ -341,6 +360,10 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	const [helpdeskSessionInvalid, setHelpdeskSessionInvalid] = useState(false);
 	const helpdeskEnabled = isAgent && helpdesk?.enabled === true;
 	const helpdeskKey = helpdeskStorageKey(teamId, historyKey);
+	const liveSupport = isLiveHelpdesk(helpdeskTicket);
+	const movedToEmail = helpdeskTicket?.movedToEmail === true;
+	const uploads = useHelpdeskFiles(liveSupport);
+	const useImageUpload = configuredImageUpload && !liveSupport && !movedToEmail;
 	const helpdeskActive = helpdeskEnabled || Boolean(readHelpdeskSession(localStorage, helpdeskKey, localStorage.getItem(`DocsBot_${historyKey}_conversationId`))) || Boolean(localStorage.getItem(`DocsBot_${historyKey}_conversationId`)?.startsWith('hd_'));
 	const [isAtBottom, setIsAtBottom] = useState(true);
 	const [pendingTopScrollMessageId, setPendingTopScrollMessageId] =
@@ -483,12 +506,12 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 				typeof tag === 'string' && tag.toLowerCase().startsWith(lang)
 		)
 	);
-	const minInputLength = allowSingleCharMessage ? 1 : 2;
+	const minInputLength = liveSupport ? (uploads.files.length ? 0 : 1) : allowSingleCharMessage ? 1 : 2;
 	const isCalendlyEnabled = isSchedulerEnabled(useCalendly);
 	const isCalComEnabled = isSchedulerEnabled(useCalCom);
 	const isTidyCalEnabled = isSchedulerEnabled(useTidyCal);
 	const isAudioUploadEnabled =
-		Boolean(useAudioUpload) &&
+		!liveSupport && !movedToEmail && Boolean(useAudioUpload) &&
 		isAgent &&
 		typeof navigator !== 'undefined' &&
 		Boolean(navigator.mediaDevices?.getUserMedia) &&
@@ -503,6 +526,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		isVoiceAgentCallAvailable && !isRecordingAudio && chatInput === '';
 	const hasVoiceOrAudioAction = showAudioRecordButton;
 	const isComposerSubmitDisabled =
+		uploads.busy || movedToEmail ||
 		chatInput.trim().length < minInputLength ||
 		isFetching ||
 		isRecordingAudio ||
@@ -1136,6 +1160,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		setPendingLeadCapture({
 			type: 'support',
 			history,
+			nativePromptId: data?.nativePromptId,
 			trigger: false
 		});
 		dispatch({
@@ -1538,9 +1563,10 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		if (!response.ok) throw new Error('Helpdesk request failed');
 	};
 	const applyHelpdeskState = (data, session) => {
-		if (getHelpdeskSession()?.conversationId !== session.conversationId) return;
+		const active = getHelpdeskSession();
+		if (active?.conversationId !== session.conversationId || active.token !== session.token) return;
 		setHelpdeskTicket(data.ticket || null);
-		if (isLiveHelpdesk(data.ticket)) interruptHelpdeskTurn();
+		if (isLiveHelpdesk(data.ticket) || data.ticket?.movedToEmail) interruptHelpdeskTurn();
 		const replies = publicHelpdeskMessages(data.messages);
 		setHelpdeskAgentReplied(replies.length > 0);
 		for (const message of replies) {
@@ -1549,13 +1575,26 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 			dispatch({ type: 'add_message', payload: { id, variant: 'chatbot', type: 'helpdesk_reply', conversationId: session.conversationId, message: message.text && message.authorName ? `${message.authorName}: ${message.text}` : message.text, helpdeskAttachments: publicHelpdeskAttachments(message), timestamp: Date.parse(message.createdAt) || Date.now(), loading: false } });
 		}
 	};
+	const uploadHelpdeskAttachment = async (file, signal) => {
+		const session = getHelpdeskSession();
+		if (!session || !liveSupport) throw new Error('Helpdesk session unavailable');
+		const response = await fetch(`${helpdeskUrl(session)}/attachments`, {
+			method: 'POST', signal, body: file, cache: 'no-store',
+			headers: { ...helpdeskHeaders(session), 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name) }
+		});
+		if (!response.ok) throw Object.assign(new Error('Upload failed'), { status: response.status });
+		const data = await response.json();
+		const active = getHelpdeskSession();
+		if (active?.token !== session.token || active.conversationId !== session.conversationId) throw new Error('Helpdesk session changed');
+		return data.attachment;
+	};
 	const downloadHelpdeskAttachment = async (file, conversationId) => {
 		const session = getHelpdeskSession();
 		if (!session || session.conversationId !== conversationId) throw new Error('Helpdesk session unavailable');
 		const response = await fetch(`${helpdeskUrl(session)}/attachments/${encodeURIComponent(file.id)}`, {
 			headers: { ...helpdeskHeaders(session), 'Cache-Control': 'no-store' }, cache: 'no-store'
 		});
-		checkHelpdeskResponse(response);
+		if (!response.ok) throw new Error('File unavailable');
 		const blob = await response.blob();
 		const current = getHelpdeskSession();
 		if (!current || current.conversationId !== conversationId || current.token !== session.token) throw new Error('Helpdesk session changed');
@@ -1569,7 +1608,10 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	};
 	const refreshHelpdesk = async (session, options = {}) => {
 		const sequence = ++helpdeskSnapshotSequenceRef.current;
-		const response = await fetch(helpdeskUrl(session), { headers: { ...helpdeskHeaders(session), 'Cache-Control': 'no-store' }, cache: 'no-store', signal: options.signal });
+		const previous = helpdeskLatestSnapshotRef.current;
+		const revision = previous?.conversationId === session.conversationId ? previous.data.ticket?.updatedAt : null;
+		const url = helpdeskUrl(session) + (revision ? `?revision=${encodeURIComponent(revision)}` : '');
+		const response = await fetch(url, { headers: { ...helpdeskHeaders(session), 'Cache-Control': 'no-store' }, cache: 'no-store', signal: options.signal });
 		if (options.isCurrent && !options.isCurrent()) return null;
 		checkHelpdeskResponse(response);
 		const data = await response.json();
@@ -1578,15 +1620,26 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		if (current?.conversationId !== session.conversationId || current?.token !== session.token) return null;
 		const latest = helpdeskLatestSnapshotRef.current;
 		if (latest?.conversationId === session.conversationId && latest.sequence > sequence) return latest.data;
+		if (revision && data.unchanged && latest?.conversationId === session.conversationId) {
+			helpdeskLatestSnapshotRef.current = { ...latest, sequence };
+			setHelpdeskError(false);
+			return latest.data;
+		}
 		helpdeskLatestSnapshotRef.current = { conversationId: session.conversationId, sequence, data };
 		applyHelpdeskState(data, session);
 		setHelpdeskError(false);
 		return data;
 	};
-	const startNativeHelpdesk = async () => {
+	const startNativeHelpdesk = async ({ details, clientMessageId, fromError = false } = {}) => {
 		const session = getHelpdeskSession();
 		if (!session) throw new Error('Helpdesk session unavailable');
-		const response = await fetch(helpdeskUrl(session), { method: 'POST', headers: helpdeskHeaders(session), body: JSON.stringify({ mode: helpdesk.mode }) });
+		const openingText = fromError ? details?.trim() : helpdesk.mode === 'ticket' && details?.trim()
+			? await protectTextForRequest(details.trim()) : '';
+		const response = await fetch(helpdeskUrl(session), {
+			method: 'POST',
+			headers: helpdeskHeaders(session),
+			body: JSON.stringify({ mode: helpdesk.mode, ...(openingText && { details: openingText, clientMessageId }) })
+		});
 		checkHelpdeskResponse(response);
 		const data = await response.json();
 		const current = getHelpdeskSession();
@@ -1594,6 +1647,31 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		helpdeskLatestSnapshotRef.current = { conversationId: session.conversationId, sequence: ++helpdeskSnapshotSequenceRef.current, data };
 		applyHelpdeskState(data, session);
 		setHelpdeskError(false);
+		if (!fromError && helpdesk.mode === 'ticket' && details?.trim() && clientMessageId) {
+			dispatch({ type: 'add_message', payload: {
+				id: clientMessageId, variant: 'user', message: details.trim(), timestamp: Date.now(), loading: false
+			} });
+		}
+		inputRef.current?.focus();
+	};
+	const changeHelpdeskChannel = async (step, body) => {
+		const session = getHelpdeskSession();
+		if (!session || !liveSupport || !['resume', 'continue'].includes(step)) throw new Error('Invalid handoff');
+		const generation = helpdeskGenerationRef.current;
+		const response = await fetch(`${helpdeskUrl(session)}/${step}`, {
+			method: 'POST', headers: helpdeskHeaders(session), body: JSON.stringify(body), cache: 'no-store'
+		});
+		if (!response.ok) throw new Error('Handoff unavailable');
+		const data = await response.json();
+		const current = getHelpdeskSession();
+		if (generation !== helpdeskGenerationRef.current || current?.token !== session.token || current.conversationId !== session.conversationId) throw new Error('Helpdesk session changed');
+		if (step === 'resume') {
+			helpdeskLatestSnapshotRef.current = { conversationId: session.conversationId, sequence: ++helpdeskSnapshotSequenceRef.current, data };
+			applyHelpdeskState(data, session);
+			setHelpdeskError(false);
+			inputRef.current?.focus();
+		}
+		return data;
 	};
 	useEffect(() => {
 		if (!helpdeskActive) return;
@@ -2343,6 +2421,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		helpdeskSessionRef.current = null;
 		helpdeskRetryRef.current = null;
 		helpdeskTurnRef.current = null;
+		uploads.clear();
 		setHelpdeskSessionInvalid(false);
 		setHelpdeskTicket(null);
 		setHelpdeskSession(null);
@@ -2561,7 +2640,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	async function fetchAnswer(question, image_urls = [], options = {}) {
         let uiMessageAccepted = false;
         if (!options.bypassLeadCollect && (leadCollectionPendingRef.current || isLeadCaptureLocked || isLeadFormVisible)) return false;
-		if (!options.bypassLeadCollect && shouldRequireLeadBeforeSend()) {
+		if (!liveSupport && !options.bypassLeadCollect && shouldRequireLeadBeforeSend()) {
             leadCollectionPendingRef.current = true;
 			setIsLeadCaptureLocked(true);
 			setPendingLeadCapture({
@@ -2605,24 +2684,37 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 			try {
 				helpdeskSession = await ensureHelpdeskSession();
 				if (helpdeskGeneration !== helpdeskGenerationRef.current) return false;
+				if (!helpdeskSession && (options.supportFiles?.length || options.supportOnly)) throw new Error('Support session changed');
 				if (helpdeskSession) {
 					const current = await refreshHelpdesk(helpdeskSession);
 					if (helpdeskGeneration !== helpdeskGenerationRef.current) return false;
+					if (!current || current.ticket?.movedToEmail || ((options.supportFiles?.length || options.supportOnly) && !isLiveHelpdesk(current.ticket))) {
+						throw Object.assign(new Error('Support channel changed'), { channelChanged: true });
+					}
 					if (isLiveHelpdesk(current.ticket)) {
-						if (image_urls.length || options.audio) throw new Error('Live support accepts text only');
+						if (image_urls.length || options.audio) throw new Error('Use the support file picker');
 						const clientMessageId = options.userMessageId || uuidv4();
-						const response = await fetch(`${helpdeskUrl(helpdeskSession)}/messages`, { method: 'POST', headers: helpdeskHeaders(helpdeskSession), body: JSON.stringify({ text: await protectTextForRequest(question), clientMessageId }) });
+						const attachmentIds = options.supportFiles?.map(file => file.id) || [];
+						const response = await fetch(`${helpdeskUrl(helpdeskSession)}/messages`, {
+							method: 'POST', headers: helpdeskHeaders(helpdeskSession),
+							body: JSON.stringify({
+								text: question.trim() ? await protectTextForRequest(question) : '',
+								clientMessageId, ...(attachmentIds.length && { attachmentIds })
+							})
+						});
+						if (helpdeskGeneration !== helpdeskGenerationRef.current || getHelpdeskSession()?.token !== helpdeskSession.token) return false;
 						checkHelpdeskResponse(response);
 						helpdeskRetryRef.current = null;
+						if (attachmentIds.length) uploads.clear();
 						setIsFetching(false);
 						return true;
 					}
 				}
 			} catch (error) {
 				if (helpdeskGeneration !== helpdeskGenerationRef.current) return false;
-				setHelpdeskError(true);
+				setHelpdeskError(!error.channelChanged);
 				if (options.userMessageId) {
-					helpdeskRetryRef.current = { text: question, id: options.userMessageId };
+					helpdeskRetryRef.current = { text: question, id: options.userMessageId, files: options.supportFiles?.map(file => file.id).join(',') };
 					dispatch({ type: 'remove_message', payload: { id: options.userMessageId } });
 					setChatInput(question);
 				}
@@ -2702,7 +2794,6 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 				metadata,
 				testing: Boolean(testing),
 				conversationId: requestConversationId,
-				...(helpdeskSession && { helpdesk_token: helpdeskSession.token }),
 				context_items: contextItems || 6,
 				autocut: 2,
 				default_language: browserRequestLanguageTag,
@@ -2828,6 +2919,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 									message: errorMessage,
 									loading: false,
 									error: true,
+									...(helpdeskEnabled && !audio && typeof safeQuestion === 'string' && { helpdeskQuestion: safeQuestion.slice(0, 10000) }),
 									streaming: false,
 									agentActivity: null
 								}
@@ -3153,6 +3245,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 						message: errorMessage,
 						loading: false,
 						error: true,
+						...(helpdeskEnabled && !audio && typeof safeQuestion === 'string' && { helpdeskQuestion: safeQuestion.slice(0, 10000) }),
 						isRateLimitError,
 						streaming: false,
 						agentActivity: null
@@ -3348,6 +3441,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 
 	function sendCurrentChatMessage() {
 		if (
+			uploads.busy || movedToEmail ||
 			isFetching ||
 			isRecordingAudio ||
 			isLeadFormVisible ||
@@ -3361,7 +3455,8 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 			useImageUpload && selectedImages.length > 0
 				? selectedImages.map((img) => img.thumbnailUrl)
 				: undefined;
-		const userMessageId = helpdeskRetryRef.current?.text === chatInput ? helpdeskRetryRef.current.id : uuidv4();
+		const retry = helpdeskRetryRef.current;
+		const userMessageId = retry?.text === chatInput && (retry.files || '') === uploads.files.map(file => file.id).join(',') ? retry.id : uuidv4();
 
 		dispatch({
 			type: 'add_message',
@@ -3369,6 +3464,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 				id: userMessageId,
 				variant: 'user',
 				message: chatInput,
+				...(uploads.files.length && { helpdeskAttachments: uploads.files, conversationId: getHelpdeskSession()?.conversationId }),
 				loading: false,
 				timestamp: Date.now(),
 				imageUrls: historyImageUrls
@@ -3376,7 +3472,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		});
 
 		// Add full-size image_urls to the API request if image upload is enabled
-		fetchAnswer(chatInput, useImageUpload ? imageUrls : [], { userMessageId });
+		fetchAnswer(chatInput, useImageUpload ? imageUrls : [], { userMessageId, supportFiles: uploads.files, supportOnly: liveSupport });
 
 		// Clear the input and images after sending
 		setChatInput('');
@@ -3850,6 +3946,8 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 									getStoredConversationId={getStoredConversationId}
 									chatContainerRef={ref}
 									fetchAnswer={messageFetchAnswer}
+									nativeTicket={helpdesk?.mode === 'ticket'}
+									nativeHandoff={liveSupport || movedToEmail}
 									onNativeEscalate={helpdeskEnabled && getHelpdeskSession() ? messageNativeEscalate : null}
 									onHelpdeskDownload={messageAttachmentDownload}
 									AttachmentList={HelpdeskAttachments}
@@ -4022,10 +4120,17 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 											</div>
 										)}
 										{helpdeskError && <div className="docsbot-helpdesk-notice is-error" role="alert"><span className="docsbot-helpdesk-notice-icon"><HelpdeskIcon kind="error" /></span><div className="docsbot-helpdesk-notice-content"><span>{labels.helpdeskError}</span>{helpdeskSessionInvalid && <button className="docsbot-helpdesk-reset" type="button" onClick={refreshChatHistory}>{labels.resetChat}</button>}</div></div>}
-										{isLiveHelpdesk(helpdeskTicket) && (helpdeskTicket.mode === 'ticket' || !helpdeskAgentReplied) && (
-											<div className="docsbot-helpdesk-notice" role="status"><span className="docsbot-helpdesk-notice-icon"><HelpdeskIcon kind={helpdeskTicket.mode === 'ticket' ? 'success' : 'waiting'} /></span><span>{helpdeskTicket.mode === 'ticket' ? labels.ticketSubmitted : labels.waitingForAgent}</span></div>
+										{(liveSupport || movedToEmail) && (
+											<HelpdeskControls ticket={helpdeskTicket} replied={helpdeskAgentReplied} labels={labels}
+												Icon={HelpdeskIcon} uploads={uploads} disabled={isFetching}
+												onAction={changeHelpdeskChannel} onReset={refreshChatHistory} />
+										)}
+										{helpdeskTicket?.aiPaused === false && !movedToEmail && (
+											<div className="docsbot-helpdesk-notice" role="status"><HelpdeskIcon kind="success"/>{labels.helpdeskReturned}</div>
 										)}
 										<form
+											hidden={movedToEmail}
+											style={movedToEmail ? { display: 'none' } : undefined}
 											className={`docsbot-chat-input-form ${hasDisabledSubmit && !isFetching ? 'has-disabled-submit' : ''} ${isRecordingAudio ? 'is-recording-audio' : ''}`}
 											onSubmit={handleSubmit}
 											onDragEnter={
@@ -4142,7 +4247,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 											)}
 
 											<div
-												className={`docsbot-chat-input-wrapper ${selectedImages.length > 0 ? 'has-images' : ''} ${isDragging ? 'is-dragging' : ''} ${!useImageUpload && !hasVoiceOrAudioAction ? 'no-media-upload' : ''} ${useImageUpload && hasVoiceOrAudioAction ? 'has-image-audio-upload' : ''}`}
+												className={`docsbot-chat-input-wrapper ${selectedImages.length > 0 ? 'has-images' : ''} ${isDragging ? 'is-dragging' : ''} ${!useImageUpload && !liveSupport && !hasVoiceOrAudioAction ? 'no-media-upload' : ''} ${useImageUpload && hasVoiceOrAudioAction ? 'has-image-audio-upload' : ''}`}
 											>
 												<label
 													id={chatInputLabelId}
@@ -4153,7 +4258,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 												</label>
 												<textarea
 													id={chatInputId}
-													className={`docsbot-chat-input ${!useImageUpload && !hasVoiceOrAudioAction ? 'no-media-upload' : ''} ${useImageUpload && hasVoiceOrAudioAction ? 'has-image-audio-upload' : ''}`}
+													className={`docsbot-chat-input ${!useImageUpload && !liveSupport && !hasVoiceOrAudioAction ? 'no-media-upload' : ''} ${useImageUpload && hasVoiceOrAudioAction ? 'has-image-audio-upload' : ''}`}
 													placeholder={
 														labels.inputPlaceholder
 													}
@@ -4339,6 +4444,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 												)}
 											</div>
 
+											{liveSupport && <HelpdeskUploadButton uploads={uploads} upload={uploadHelpdeskAttachment} labels={labels} disabled={isFetching} />}
 											{/* Image upload button - only show when useImageUpload is true */}
 											{useImageUpload && (
 												<button
