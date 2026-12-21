@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { helpdeskStorageKey, readHelpdeskSession, isLiveHelpdesk, publicHelpdeskMessages } from './helpdeskSession.mjs';
+import { isNativeConversationId, helpdeskStorageKey, readHelpdeskSession, isLiveHelpdesk, publicHelpdeskMessages } from './helpdeskSession.mjs';
 test('capabilities are scoped to team, bot and the current conversation', () => {
   assert.notEqual(helpdeskStorageKey('one', 'bot'), helpdeskStorageKey('two', 'bot'));
   const storage = { getItem: () => JSON.stringify({conversationId:'a', token:'secret'}) };
@@ -60,4 +60,10 @@ test('ordinary history never reads the fallback conversation ID during capabilit
   assert.equal(readHelpdeskSession(stored, 'key', blocked), null);
   assert.equal(reads, 1);
   assert.equal(readHelpdeskSession(stored, 'key', ()=>'hd_test').token, 'test');
+});
+
+test('legacy customer identifiers are not mistaken for lost capabilities', () => {
+  assert.equal(isNativeConversationId('hd_customer_42'), false);
+  assert.equal(isNativeConversationId('hd_08c14a6c-c6b8-45ca-b546-a5ba819bb182'), true);
+  assert.equal(isNativeConversationId('hd_email_08c14a6c-c6b8-45ca-b546-a5ba819bb182'), true);
 });

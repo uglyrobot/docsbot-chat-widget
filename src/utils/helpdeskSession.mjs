@@ -48,3 +48,7 @@ export function safeHelpdeskFilename(name) {
   const cleaned = String(name || '').replace(/[\\/\u0000-\u001f\u007f]/g, '_').trim().replace(/^\.+/, '');
   return cleaned && cleaned !== '.' && cleaned !== '..' ? cleaned : 'download';
 }
+
+// Match the server-issued UUID formats. Customer-chosen IDs can also start with hd_.
+export const isNativeConversationId = value => typeof value === 'string' &&
+    /^hd_(?:email_)?[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value);

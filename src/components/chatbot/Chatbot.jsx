@@ -1,6 +1,6 @@
 import { HelpdeskControls, HelpdeskUploadButton, useHelpdeskFiles } from './HelpdeskControls';
 import { startHelpdeskRealtime } from '../../utils/helpdeskRealtime.mjs';
-import { helpdeskFetch, helpdeskStorageKey, readHelpdeskSession, isLiveHelpdesk, publicHelpdeskMessages, publicHelpdeskAttachments, safeHelpdeskFilename } from '../../utils/helpdeskSession.mjs';
+import { isNativeConversationId, helpdeskFetch, helpdeskStorageKey, readHelpdeskSession, isLiveHelpdesk, publicHelpdeskMessages, publicHelpdeskAttachments, safeHelpdeskFilename } from '../../utils/helpdeskSession.mjs';
 import { decodeAnswerDelta } from '../../utils/answerDelta.mjs';
 import { preloadOpenUIRenderer } from '../generativeUi/OpenUIResponse';
 import { observeMessageViewport } from '../../utils/observeMessageViewport.mjs';
@@ -526,7 +526,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		typeof navigator !== 'undefined' &&
 		Boolean(navigator.mediaDevices?.getUserMedia) &&
 		typeof window.MediaRecorder !== 'undefined';
-	const hasProtectedVoiceConversation = () => Boolean(helpdeskSessionRef.current || getStoredConversationId()?.startsWith('hd_'));
+	const hasProtectedVoiceConversation = () => Boolean(helpdeskSessionRef.current || isNativeConversationId(getStoredConversationId()));
 	const isVoiceAgentCallAvailable = useVoiceAgent === true && !restoredHelpdesk && !helpdeskSession && !helpdeskSessionInvalid;
 	const showAudioRecordButton =
 		isAudioUploadEnabled && !isRecordingAudio && chatInput === '';
@@ -1525,13 +1525,13 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	const ensureHelpdeskSession = async () => {
 		const existing = getHelpdeskSession();
 		if (existing) { helpdeskSessionRef.current = existing; return existing; }
-		if (!helpdeskEnabled && !localStorage.getItem(conversationIdStorageKey)?.startsWith('hd_')) return null;
+		if (!helpdeskEnabled && !isNativeConversationId(localStorage.getItem(conversationIdStorageKey))) return null;
 		// Existing histories have no capability and cannot be claimed. They remain
 		// on the legacy path until the visitor resets the conversation.
 		let oldHistory = [];
 		try { oldHistory = JSON.parse(localStorage.getItem(`DocsBot_${historyKey}_localChatHistory`) || '[]'); } catch {}
 		const storedConversationId = localStorage.getItem(conversationIdStorageKey);
-		if (storedConversationId?.startsWith('hd_')) { setHelpdeskSessionInvalid(true); throw new Error('Helpdesk capability unavailable'); }
+		if (isNativeConversationId(storedConversationId)) { setHelpdeskSessionInvalid(true); throw new Error('Helpdesk capability unavailable'); }
 		if (oldHistory?.length || chatHistoryRef.current?.length) return null;
 		if (helpdeskInitRef.current) return helpdeskInitRef.current;
 		const generation = helpdeskGenerationRef.current;
@@ -2690,7 +2690,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
         if (options.generatedUiAction) dispatch({type:'add_message',payload:{id:uuidv4(),variant:'user',message:question,timestamp:Date.now(),loading:false}});
 		let helpdeskSession = null;
 		const helpdeskGeneration = helpdeskGenerationRef.current;
-		if (helpdeskActive || getStoredConversationId()?.startsWith('hd_')) {
+		if (helpdeskActive || isNativeConversationId(getStoredConversationId())) {
 			setIsFetching(true);
 			try {
 				helpdeskSession = await ensureHelpdeskSession();
