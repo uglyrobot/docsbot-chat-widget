@@ -143,7 +143,7 @@ export function HelpdeskControls({ ticket, replied, uploads, labels, Icon, disab
 				<summary ref={actions} onKeyDown={closeDisclosure}>
 					<span className="docsbot-helpdesk-notice-icon"><Icon kind={offline || replied ? 'success' : 'waiting'} /></span>
 					<span className="docsbot-helpdesk-channel" role="status">
-						<span>{offline ? labels.ticketSubmitted : replied ? labels.helpdeskTeam : labels.waitingForAgent}</span>
+						<span>{replied ? labels.helpdeskTeam : offline ? labels.ticketSubmitted : labels.waitingForAgent}</span>
 						{offline && <small>{labels.helpdeskReturn}</small>}
 					</span>
 					<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="m4 7 5 5 5-5"/></svg>
