@@ -3496,14 +3496,18 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		'rgb(255, 255, 255)'
 	].includes(color);
 	const lightThemeAccentColor = isWhiteBrand ? '#314351' : primaryColor;
-	const primaryTextColor = isDarkTheme
-		? decideBrandForeground(primaryColor)
-		: decideTextColor(primaryColor);
+	// Preserve the site's configured brand color. The shared inbox and handoff
+	// use small text, so require the WCAG AA foreground on either theme.
+	const primaryTextColor = helpdeskEnabled
+		? decideAccessibleTextColor(primaryColor)
+		: isDarkTheme
+			? decideBrandForeground(primaryColor)
+			: decideTextColor(primaryColor);
 	const userBubbleColor =
 		isDarkTheme
 			? deriveDarkBrandSurface(primaryColor, '#111827')
 			: lightThemeAccentColor;
-	const userBubbleTextColor = isDarkTheme
+	const userBubbleTextColor = isDarkTheme || helpdeskEnabled
 		? decideAccessibleTextColor(userBubbleColor)
 		: decideTextColor(userBubbleColor);
 	const darkThemeSurfaces = ['#111827', '#1f2937', '#182231', '#263244'];
@@ -3934,6 +3938,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 
 							<div
 								className="docsbot-chat-message-container"
+								tabIndex={helpdeskActive ? 0 : undefined}
 								ref={ref}
 								role="log"
 								aria-live="polite"
