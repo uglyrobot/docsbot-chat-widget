@@ -23,7 +23,9 @@ export const helpdeskStorageKey = (teamId, botId) => `DocsBot_${teamId}_${botId}
 export function readHelpdeskSession(storage, key, conversationId) {
   try {
     const value = JSON.parse(storage.getItem(key));
-    return value && value.conversationId === conversationId && typeof value.token === 'string' && value.token ? value : null;
+    if (!value || typeof value.conversationId !== 'string' || !value.conversationId || typeof value.token !== 'string' || !value.token) return null;
+    const id = typeof conversationId === 'function' ? conversationId() : conversationId;
+    return value.conversationId === id ? value : null;
   } catch { return null; }
 }
 export function isLiveHelpdesk(ticket) {

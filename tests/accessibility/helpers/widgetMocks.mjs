@@ -119,6 +119,9 @@ export async function installWidgetMocks(page, widgetConfig = mockWidgetConfig) 
   // isolated and use the exact split chunks from this checkout.
   await page.route("https://widget.docsbot.ai/**", async (route) => {
     const name = new URL(route.request().url()).pathname.slice(1);
+    // The demo already bootstraps /chat.js locally. A second bootstrap from
+    // HtmlWebpackPlugin would replace the singleton that owns the React root.
+    if (name === "chat.js") return route.fulfill({ body: "", contentType: "text/javascript" });
     if (!/^[a-z0-9_.-]+\.js$/i.test(name)) return route.abort();
     return route.fulfill({ path: `build/${name}`, contentType: "text/javascript; charset=utf-8" });
   });

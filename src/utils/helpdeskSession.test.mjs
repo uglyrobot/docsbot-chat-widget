@@ -49,3 +49,15 @@ test('native network calls propagate cancellation and place a deadline on reques
   assert.equal(read.signal.aborted, true);
   assert.equal(file.signal.aborted, true);
 });
+
+test('ordinary history never reads the fallback conversation ID during capability lookup', () => {
+  let reads = 0;
+  const blocked = () => { reads++; throw new Error('Storage blocked'); };
+  assert.equal(readHelpdeskSession({getItem:()=>null}, 'key', blocked), null);
+  assert.equal(readHelpdeskSession({getItem:()=>'{}'}, 'key', blocked), null);
+  assert.equal(reads, 0);
+  const stored = {getItem:()=>JSON.stringify({conversationId:'hd_test',token:'test'})};
+  assert.equal(readHelpdeskSession(stored, 'key', blocked), null);
+  assert.equal(reads, 1);
+  assert.equal(readHelpdeskSession(stored, 'key', ()=>'hd_test').token, 'test');
+});

@@ -364,7 +364,17 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	const movedToEmail = helpdeskTicket?.movedToEmail === true;
 	const uploads = useHelpdeskFiles(liveSupport);
 	const useImageUpload = configuredImageUpload && !liveSupport && !movedToEmail;
-	const helpdeskActive = helpdeskEnabled || Boolean(readHelpdeskSession(localStorage, helpdeskKey, localStorage.getItem(`DocsBot_${historyKey}_conversationId`))) || Boolean(localStorage.getItem(`DocsBot_${historyKey}_conversationId`)?.startsWith('hd_'));
+	const conversationIdStorageKey = `DocsBot_${historyKey}_conversationId`;
+	// Ordinary saved messages may already have an ID even in an embed that
+	// blocks fallback storage. Only consult the fallback after finding a
+	// capability for this bot, or when the visitor starts a new request.
+	const getHelpdeskSession = () => {
+		try {
+			return readHelpdeskSession(localStorage, helpdeskKey, () => localStorage.getItem(conversationIdStorageKey));
+		} catch { return null; }
+	};
+	const restoredHelpdesk = Boolean(getHelpdeskSession());
+	const helpdeskActive = helpdeskEnabled || restoredHelpdesk;
 	const [isAtBottom, setIsAtBottom] = useState(true);
 	const [pendingTopScrollMessageId, setPendingTopScrollMessageId] =
 		useState(null);
@@ -516,8 +526,8 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		typeof navigator !== 'undefined' &&
 		Boolean(navigator.mediaDevices?.getUserMedia) &&
 		typeof window.MediaRecorder !== 'undefined';
-	const hasProtectedVoiceConversation = () => Boolean(helpdeskSessionRef.current || localStorage.getItem(`DocsBot_${historyKey}_conversationId`)?.startsWith('hd_'));
-	const isVoiceAgentCallAvailable = useVoiceAgent === true && !hasProtectedVoiceConversation();
+	const hasProtectedVoiceConversation = () => Boolean(helpdeskSessionRef.current || getStoredConversationId()?.startsWith('hd_'));
+	const isVoiceAgentCallAvailable = useVoiceAgent === true && !restoredHelpdesk && !helpdeskSession && !helpdeskSessionInvalid;
 	const showAudioRecordButton =
 		isAudioUploadEnabled && !isRecordingAudio && chatInput === '';
 	// Voice start control lives in the send slot (orb). Swap to send as soon
@@ -1476,8 +1486,6 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		setPendingLeadCapture(null);
 	};
 
-	const conversationIdStorageKey = `DocsBot_${historyKey}_conversationId`;
-
 	const persistConversationId = (conversationId) => {
 		cleanupExpiredDocsBotLocalStorage({ currentBotId: botId });
 
@@ -1514,7 +1522,6 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		...(session?.token && { 'X-Helpdesk-Token': session.token })
 	});
 	const helpdeskUrl = (session) => `${apiBaseUrl}/teams/${teamId}/bots/${botId}/conversations/${encodeURIComponent(session.conversationId)}/helpdesk`;
-	const getHelpdeskSession = () => readHelpdeskSession(localStorage, helpdeskKey, localStorage.getItem(conversationIdStorageKey));
 	const ensureHelpdeskSession = async () => {
 		const existing = getHelpdeskSession();
 		if (existing) { helpdeskSessionRef.current = existing; return existing; }
@@ -1534,7 +1541,11 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 			const session = await response.json();
 			if (!session?.conversationId || !session?.token || generation !== helpdeskGenerationRef.current) throw new Error('Invalid helpdesk session');
 			localStorage.setItem(helpdeskKey, JSON.stringify(session));
-			persistConversationId(session.conversationId);
+			if (!persistConversationId(session.conversationId)) {
+				localStorage.removeItem(helpdeskKey);
+				throw new Error('Helpdesk session storage unavailable');
+			}
+			conversationIdRef.current = session.conversationId;
 			helpdeskSessionRef.current = session;
 			setHelpdeskSession(session);
 			return session;
@@ -2679,7 +2690,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
         if (options.generatedUiAction) dispatch({type:'add_message',payload:{id:uuidv4(),variant:'user',message:question,timestamp:Date.now(),loading:false}});
 		let helpdeskSession = null;
 		const helpdeskGeneration = helpdeskGenerationRef.current;
-		if (helpdeskActive) {
+		if (helpdeskActive || getStoredConversationId()?.startsWith('hd_')) {
 			setIsFetching(true);
 			try {
 				helpdeskSession = await ensureHelpdeskSession();
