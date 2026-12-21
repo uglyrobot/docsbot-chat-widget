@@ -1579,7 +1579,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		setHelpdeskTicket(data.ticket || null);
 		if (isLiveHelpdesk(data.ticket) || data.ticket?.movedToEmail) interruptHelpdeskTurn();
 		const replies = publicHelpdeskMessages(data.messages);
-		setHelpdeskAgentReplied(replies.length > 0);
+		setHelpdeskAgentReplied(previous => replies.length > 0 || (data.incremental === true && previous));
 		for (const message of replies) {
 			const id = `helpdesk_${message.id}`;
 			if (stateMessagesRef.current?.[id]) continue;
@@ -1621,7 +1621,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		const sequence = ++helpdeskSnapshotSequenceRef.current;
 		const previous = helpdeskLatestSnapshotRef.current;
 		const revision = previous?.conversationId === session.conversationId ? previous.data.ticket?.updatedAt : null;
-		const url = helpdeskUrl(session) + (revision ? `?revision=${encodeURIComponent(revision)}` : '');
+		const url = helpdeskUrl(session) + (revision ? `?revision=${encodeURIComponent(revision)}&changes=true` : '');
 		const response = await helpdeskFetch(url, { headers: { ...helpdeskHeaders(session), 'Cache-Control': 'no-store' }, cache: 'no-store', signal: options.signal });
 		if (options.isCurrent && !options.isCurrent()) return null;
 		checkHelpdeskResponse(response);
