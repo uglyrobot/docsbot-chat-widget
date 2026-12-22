@@ -110,13 +110,17 @@ test("builds provider embeds from supported website citations", () => {
     "https://fast.wistia.net/embed/iframe/123456789a?time=10");
   assert.equal(get("https://acme.wistia.com/m/123456789a?wtime=10").src,
     "https://fast.wistia.net/embed/iframe/123456789a?time=10");
-  assert.equal(get("https://fast.wistia.net/embed/iframe/123456789a?time=10").src,
-    "https://fast.wistia.net/embed/iframe/123456789a?time=10");
+  assert.equal(get("https://fast.wistia.net/embed/iframe/123456789a?time=10"), null);
   assert.equal(get("https://acme.wistia.com/s/8dvf1ohu9s0mhiq"), null);
 });
 
 test("does not open a player for an unsupported or non-HTTPS media source", () => {
   for (const url of [
+    "https://localhost/test.mp4",
+    "https://127.0.0.1/test.mp4",
+    "https://[::1]/test.mp4",
+    "https://video.local/test.mp4",
+    "https://metadata.google.internal/test.mp4",
     "http://example.invalid/video.mp4",
     "https://example.invalid/video.avi",
     "https://example.invalid/video.html",

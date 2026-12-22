@@ -9,10 +9,14 @@ function normalizeSourceType(type) {
 
 // Only HTTPS citations can become subresources. Never embed arbitrary HTML.
 function secureUrl(value) {
-  if (typeof value !== "string") return null;
+  if (typeof value !== "string" || /[\u0000-\u001f\u007f\\]/.test(value)) return null;
   try {
     const url = new URL(value);
-    return url.protocol === "https:" && !url.username && !url.password && !url.port ? url : null;
+    if (url.protocol !== "https:" || url.username || url.password || url.port) return null;
+    // Inline loading is for named public hosts. Keep local and literal addresses as links.
+    if (!url.hostname.includes(".") || /(?:^|\.)(?:localhost|local|internal)\.?$/i.test(url.hostname)
+      || /^\d+\.\d+\.\d+\.\d+$/.test(url.hostname) || url.hostname.startsWith("[")) return null;
+    return url;
   } catch {
     return null;
   }
@@ -86,9 +90,10 @@ function getEmbed(url, start) {
     if (second) dest.searchParams.set("t", `${second}s`);
     return frame("loom", dest, start);
   }
-  if (/^(?:[a-z0-9-]+\.)?(?:wistia\.(?:com|net)|wi\.st)$/i.test(host)) {
+  if (/^[a-z0-9-]+\.(?:wistia\.(?:com|net)|wi\.st)$/i.test(host)) {
+    if (["fast.wistia.net", "fast.wistia.com", "embed.wistia.com", "embed-ssl.wistia.com"].includes(host)) return null;
     // /s/ links use a different identifier from the player media ID.
-    const id = path.match(/^\/(?:medias|m|embed\/(?:iframe|medias))\/([a-z0-9]{10})\/?$/i)?.[1];
+    const id = path.match(/^\/(?:medias|m)\/([a-z0-9]{10})\/?$/i)?.[1];
     if (!id) return null;
     const dest = new URL(`https://fast.wistia.net/embed/iframe/${id}`);
     if (second) dest.searchParams.set("time", String(second));

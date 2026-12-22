@@ -61,6 +61,10 @@ async function mount(page, options = {}, config = {}, answer = "Training sources
         body:wav.subarray(start,end+1),
       });
     }
+    // Production webpack chunks are addressed to the CDN. Serve this build locally.
+    if (url.origin === "https://widget.docsbot.ai" && /^\/[\w.-]+\.(?:js|css)$/.test(url.pathname)) {
+      return route.fulfill({response: await page.request.get(fixtureOrigin + url.pathname)});
+    }
     if (url.origin === fixtureOrigin) return route.continue();
     return route.abort();
   });
@@ -140,4 +144,30 @@ test("link protection keeps unapproved video links as ordinary checked links", a
   const root = await mount(page, {}, {linkSafetyEnabled:true}, answerWithVideo);
   await expect(root.getByRole("button", {name:"Watch the walkthrough"})).toBeVisible();
   await expect(root.locator(".docsbot-answer-video")).toHaveCount(0);
+});
+
+test("video providers keep the viewer URL and only open the matching player", async ({ page }) => {
+  const videos = [
+    ["Vimeo", "https://vimeo.com/123456/xdeab789#t=2m", "https://player.vimeo.com/video/123456?h=xdeab789&dnt=1#t=120s"],
+    ["Loom", "https://www.loom.com/share/1234567890abcdef1234567890abcdef?t=80s", "https://www.loom.com/embed/1234567890abcdef1234567890abcdef?t=80s"],
+    ["Wistia", "https://acme.wistia.com/medias/123456789a?wtime=10", "https://fast.wistia.net/embed/iframe/123456789a?time=10"],
+    ["Unknown account", "https://fast.wistia.net/embed/iframe/123456789a"],
+    ["Unsupported", "https://example.invalid/video.html"],
+  ];
+  const answer = ["Training sources.", ...videos.map(([name, href]) => `[${name}](${href})`)].join("\n\n");
+  const root = await mount(page, {}, {}, answer);
+  const frame = root.locator(".docsbot-answer-video iframe");
+  for (const [name, href, embed] of videos) {
+    await expect(root.getByRole("link", { name, exact:true })).toHaveAttribute("href", href);
+    const button = root.getByRole("button", { name, exact:true });
+    await expect(frame).toHaveCount(0);
+    if (!embed) {
+      await expect(button).toHaveCount(0);
+      continue;
+    }
+    await button.click();
+    await expect(frame).toHaveAttribute("src", embed);
+    await button.click();
+    await expect(frame).toHaveCount(0);
+  }
 });
