@@ -262,6 +262,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		useWebSearch, // If agent web search tool is enabled (API)
 		useCustomButtons, // Agent API: request custom_button terminal events
 		useGenerativeUI, // Opt-in OpenUI Lang output from the Agent API
+		inlineMediaSourcePlayer,
 		useCalendly,
 		useCalCom,
 		useTidyCal,
@@ -2461,6 +2462,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 				calcom: isCalComEnabled,
 				tidycal: isTidyCalEnabled,
 				full_source: false,
+				inline_media_source_player: inlineMediaSourcePlayer === true,
 				metadata,
 				testing: Boolean(testing),
 				conversationId: requestConversationId,

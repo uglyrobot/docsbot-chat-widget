@@ -44,6 +44,7 @@ const booleanKeys = new Set([
 	'showButtonLabel',
 	'keepFooterVisible',
 	'showAgentActivity',
+	'inlineMediaSourcePlayer',
 	'useGenerativeUI'
 ]);
 const enums = {
