@@ -42,7 +42,7 @@ const html = `<!doctype html><html lang="en"><meta charset="utf-8">
 window.fixtureEvents=[];
 document.addEventListener('docsbot_tool_call',event=>window.fixtureEvents.push({type:'tool',detail:event.detail}));
 document.addEventListener('docsbot_fetching_answer_complete',()=>window.fixtureEvents.push({type:'done'}));
-DocsBotAI.mount({id:'fixture-team/fixture-bot',options:{localDev:true,localApiBase:'http://127.0.0.1:9000',
+window.fixtureMounted = DocsBotAI.mount({id:'fixture-team/fixture-bot',options:{localDev:true,localApiBase:'http://127.0.0.1:9000',
 isAgent:new URLSearchParams(location.search).get('agent')!=='0',useGenerativeUI:new URLSearchParams(location.search).get('enabled')!=='0',
 color:new URLSearchParams(location.search).get('brand')||'#0e7490',
 useWebSearch:false,useCustomButtons:new URLSearchParams(location.search).has('cta'),useCalendly:false,useCalCom:false,useTidyCal:false,
@@ -289,6 +289,34 @@ test('partial SSE and UI chunks render progressively and complete safely', async
   await expect(ui).toHaveAttribute('aria-busy', 'false');
   await expect(ui.getByText('Partial output completed.')).toBeVisible();
   await screenshot(page, 'completed-stream', testInfo);
+});
+
+test('stopping a reply preserves its text and ignores late tokens during the next reply', async ({ page }) => {
+  await openFixture(page);
+  await ask(page);
+  const log = page.getByRole('log');
+  await push(page, sse('stream', 'First partial'));
+  await expect(log).toContainText('First partial');
+  await page.evaluate(() => { window.oldStream = window.fixtureController; });
+  await page.getByRole('button', {name: 'Stop response', exact: true}).click();
+  await expect(log).toHaveAttribute('aria-busy', 'false');
+
+  const input = page.getByRole('textbox');
+  await input.fill('Next question');
+  await input.press('Enter');
+  await expect.poll(() => page.evaluate(() => window.fixtureRequests.length)).toBe(2);
+  await push(page, sse('answer_delta', {delta: 'Second partial'}));
+  await expect(log).toContainText('Second partial');
+  await page.evaluate(bytes => {
+    window.oldStream.enqueue(new TextEncoder().encode(bytes));
+    window.oldStream.close();
+  }, sse('stream', 'Late first token'));
+  await finish(page, null, 'Second complete');
+  await expect(log).toContainText('Second complete');
+  await expect(log).toContainText('First partial');
+  await expect(log).not.toContainText('Late first token');
+  await expect(log).not.toContainText('Second partial');
+  await expect(log).toHaveAttribute('aria-busy', 'false');
 });
 
 test('saved conversation replays all components after reload without a chat request', async ({ page }, testInfo) => {
@@ -1137,6 +1165,8 @@ for (const language of ['openui', 'openui-lang']) {
 for (const floating of [false, true]) test(`disabled host snapshot restores ${floating ? 'floating' : 'embedded'}`, async ({page}) => {
  const network = await installFixture(page);
  await page.goto('/__openui-fixture?enabled=0' + (floating ? '&floating' : ''));
+ // The floating panel installs its open handler after the window load event.
+ await page.evaluate(() => window.fixtureMounted);
  const response = 'root = Stack([TextContent("Host snapshot content"), Button("Frozen action", @ToAssistant("Do not send"))])';
  expect(await page.evaluate(response => DocsBotAI.addUIMessage({response,readOnly:true}),response)).not.toBe(false);
  await expect(page.getByText('Host snapshot content',{exact:true})).toBeVisible();
@@ -1145,7 +1175,10 @@ for (const floating of [false, true]) test(`disabled host snapshot restores ${fl
  await expect(page.getByRole('group',{name:'Generated interface'})).toHaveCount(1);
  expect(await page.evaluate(()=>window.fixtureRequests.length)).toBe(0);
  await page.reload();
- if(floating) await page.evaluate(()=>DocsBotAI.open());
+ if(floating) await page.evaluate(async () => {
+   await window.fixtureMounted;
+   await DocsBotAI.open();
+ });
  await expect(page.getByRole('textbox',{name:'Send a message...'})).toBeVisible();
  await expect(page.getByRole('group',{name:'Generated interface'})).toHaveCount(1);
  await expect(page.getByText('Host snapshot content',{exact:true})).toBeVisible();

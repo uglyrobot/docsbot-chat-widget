@@ -87,7 +87,7 @@ for (const remount of [false, true]) {
   test(`inline message cancels if unmounted during readiness await, remount=${remount}`, async () => {
     const { Widget, emitter } = loadWidget();
     Widget.isEmbeddedMount = true;
-    Widget.el = {};
+    Widget.el = { remove() {} };
     Widget._root = {
       unmount() { emitter.removeAllListeners('docsbot_add_user_message'); }
     };

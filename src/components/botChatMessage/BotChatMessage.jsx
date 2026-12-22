@@ -283,12 +283,41 @@ export const AgentActivityStatus = ({ agentActivity, labels }) => {
 	);
 };
 
-export const BotChatMessage = ({
+// Voice messages can appear outside the transcript. Look up their position here.
+export function BotChatMessage(props) {
+	const { state, dispatch } = useChatbot();
+	const messages = Object.values(state.messages);
+	const index = messages.findIndex((message) => message.id === props.payload.id);
+	const firstBotIndex = messages.findIndex((message) => message.variant === 'chatbot');
+	return (
+		<BotChatMessageContent
+			{...props}
+			dispatch={dispatch}
+			chatHistory={state.chatHistory}
+			firstBotMessage={index >= 0 && index === firstBotIndex}
+			repeatedBotMessage={messages[index - 1]?.variant === 'chatbot'}
+			hasNextMessage={index < messages.length - 1}
+			uiActionsPending={
+				props.uiActionsPending ||
+				messages.some((message) =>
+					message.loading || message.streaming || message.type === 'lead_collect'
+				)
+			}
+		/>
+	);
+}
+
+export const BotChatMessageContent = ({
+	dispatch,
+	chatHistory,
+	firstBotMessage,
+	repeatedBotMessage,
+	hasNextMessage,
 	payload,
 	messageBoxRef,
 	fetchAnswer,
-    onSendGeneratedUiMessage,
-    uiActionsPending = false,
+	onSendGeneratedUiMessage,
+	uiActionsPending = false,
 	chatContainerRef,
 	inputRef,
 	onLeadCollectSubmit,
@@ -328,7 +357,6 @@ export const BotChatMessage = ({
 		linkSafetyEnabled,
 		browserLocaleTag
 	} = useConfig();
-	const { dispatch, state } = useChatbot();
 	const headers = {
 		Accept: 'application/json',
 		'Content-Type': 'application/json'
@@ -500,32 +528,6 @@ export const BotChatMessage = ({
 				console.warn('DOCSBOT: Fallback copy also failed', fallbackErr);
 			}
 		}
-	};
-
-	// Check if this is a repeated bot message
-	const isRepeatedBotMessage = () => {
-		const messageIds = Object.keys(state.messages);
-		const currentIndex = messageIds.findIndex(
-			(id) => state.messages[id].id === payload.id
-		);
-		if (currentIndex <= 0) return false; // First message always shows avatar
-		const prevMessage = state.messages[messageIds[currentIndex - 1]];
-		return prevMessage.variant === 'chatbot';
-	};
-
-	// Check if this is the first bot message
-	const isFirstBotMessage = () => {
-		const messageIds = Object.keys(state.messages);
-		const currentIndex = messageIds.findIndex(
-			(id) => state.messages[id].id === payload.id
-		);
-		// Check if this is the first bot message by looking at all previous messages
-		for (let i = 0; i < currentIndex; i++) {
-			if (state.messages[messageIds[i]].variant === 'chatbot') {
-				return false; // Found a bot message before this one
-			}
-		}
-		return currentIndex >= 0 && payload.variant === 'chatbot';
 	};
 
 	const runSupportCallback = async (e, history, metadataOverride) => {
@@ -816,7 +818,7 @@ export const BotChatMessage = ({
 		) {
 			runSupportCallback(
 				null,
-				pendingLeadCapture.history || state.chatHistory || [],
+				pendingLeadCapture.history || chatHistory || [],
 				pendingLeadCapture.metadata
 			).finally(() => {
 				if (typeof onLeadCollectEscalated === 'function') {
@@ -851,17 +853,6 @@ export const BotChatMessage = ({
 		}
 	}, [payload?.schedulerEmbed, payload.loading, chatContainerRef]);
 
-	// Check if this message has been replied to by looking for the next message
-	const hasNextMessage = () => {
-		const messageIds = Object.keys(state.messages);
-		const currentIndex = messageIds.findIndex(
-			(id) => state.messages[id].id === payload.id
-		);
-		return currentIndex < messageIds.length - 1;
-	};
-
-	// Pre-compute this value once for use in multiple places
-	const repeatedBotMessage = isRepeatedBotMessage();
 	const hasVisibleSources =
 		payload.sources?.length > 0 &&
 		(!hideSources ||
@@ -881,7 +872,7 @@ export const BotChatMessage = ({
 		payload.message &&
 		payload.type !== 'lead_collect_message' &&
 		payload.type !== 'custom_button' &&
-		!isFirstBotMessage() &&
+		!firstBotMessage &&
 		(isAgentLookupAnswer || (!isAgent && hasVisibleSources));
 	const hasVisibleMessageText =
 		typeof payload.message === 'string' &&
@@ -998,9 +989,6 @@ export const BotChatMessage = ({
 		</TextFrame>
 	);
 
-	const generatedUiPending = uiActionsPending || Object.values(state.messages || {}).some(
-		item => item.loading || item.streaming || item.type === 'lead_collect'
-	);
 	const renderMixedAnswer = () => (
 		<MixedAnswer
 			enabled={generatedUiEnabled}
@@ -1012,9 +1000,9 @@ export const BotChatMessage = ({
 			onLifecycleState={uiLifecycle => dispatch({
 				type: 'update_message', payload: { id: payload.id, uiLifecycle }
 			})}
-			requestPending={generatedUiPending}
+			requestPending={uiActionsPending}
 			onSend={async message => {
-				if (generatedUiPending || typeof onSendGeneratedUiMessage !== 'function') return false;
+				if (uiActionsPending || typeof onSendGeneratedUiMessage !== 'function') return false;
 				return await onSendGeneratedUiMessage(message);
 			}}
 			renderMarkdown={renderAnswerMarkdown}
@@ -1424,7 +1412,7 @@ export const BotChatMessage = ({
 									onClick={(e) =>
 										runCustomButtonClick(
 											e,
-											state.chatHistory || []
+											chatHistory || []
 										)
 									}
 								>
@@ -1479,7 +1467,7 @@ export const BotChatMessage = ({
 				isAgent &&
 				payload.type == 'is_resolved_question' &&
 				!ratingSubmitted &&
-				!hasNextMessage() && (
+				!hasNextMessage && (
 					<>
 						<div
 							className={clsx(
@@ -1632,7 +1620,7 @@ export const BotChatMessage = ({
 								type="button"
 								disabled={isSupportLoading}
 								onClick={(e) => {
-									let history = state.chatHistory || [];
+									let history = chatHistory || [];
 									if (payload.voiceCall) {
 										setVoiceEscalationResolved(true);
 										const finalized = onEndVoiceCall?.();
@@ -1756,7 +1744,7 @@ export const BotChatMessage = ({
 					<button
 						type="button"
 						onClick={(e) =>
-							runSupportCallback(e, state.chatHistory || [])
+							runSupportCallback(e, chatHistory || [])
 						}
 						disabled={isSupportLoading}
 						className="docsbot-support-button"
