@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "ඔබගේ ඉල්ලීම සහාය කණ්ඩායමට යවා ඇත.",
     "waitingForAgent": "සහාය නියෝජිතයකු බලාපොරොත්තුවෙන්…",
     "helpdeskError": "සහාය කණ්ඩායම සම්බන්ධ කරගත නොහැකි විය. නැවත උත්සාහ කරන්න.",
+    "helpdeskTyping": "{name} ටයිප් කරමින් සිටී…",
     "helpdeskTeam": "සහාය කණ්ඩායම",
     "helpdeskDetails": "වැඩි විස්තර (විකල්ප)",
     "helpdeskReturn": "මෙම කතාබහ තුළ පිළිතුරු කියවන්න.",

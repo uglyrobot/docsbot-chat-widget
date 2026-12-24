@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "הבקשה שלך נשלחה לתמיכה.",
     "waitingForAgent": "ממתינים לנציג תמיכה…",
     "helpdeskError": "לא ניתן ליצור קשר עם התמיכה. יש לנסות שוב.",
+    "helpdeskTyping": "{name} מקליד/ה…",
     "helpdeskTeam": "צוות התמיכה",
     "helpdeskDetails": "פרטים נוספים (לא חובה)",
     "helpdeskReturn": "אפשר לקרוא את התשובות בצ׳אט הזה.",

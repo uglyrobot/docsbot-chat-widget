@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "您的请求已发送给支持团队。",
     "waitingForAgent": "正在等待支持人员…",
     "helpdeskError": "无法联系支持团队，请重试。",
+    "helpdeskTyping": "{name}正在输入…",
     "helpdeskTeam": "支持团队",
     "helpdeskDetails": "补充说明（可选）",
     "helpdeskReturn": "请在此聊天中查看回复。",

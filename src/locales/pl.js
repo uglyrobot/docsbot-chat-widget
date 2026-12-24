@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "Twoje zgłoszenie zostało wysłane do pomocy technicznej.",
     "waitingForAgent": "Oczekiwanie na pracownika pomocy technicznej…",
     "helpdeskError": "Nie udało się połączyć z pomocą techniczną. Spróbuj ponownie.",
+    "helpdeskTyping": "{name} pisze…",
     "helpdeskTeam": "Zespół pomocy",
     "helpdeskDetails": "Więcej informacji (opcjonalnie)",
     "helpdeskReturn": "Odpowiedzi przeczytasz na tym czacie.",

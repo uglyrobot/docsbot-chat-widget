@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "Solicitarea dvs. a fost trimisă către asistență.",
     "waitingForAgent": "Se așteaptă un agent de asistență…",
     "helpdeskError": "Nu s-a putut contacta asistența. Încercați din nou.",
+    "helpdeskTyping": "{name} scrie…",
     "helpdeskTeam": "Echipa de asistență",
     "helpdeskDetails": "Mai multe detalii (opțional)",
     "helpdeskReturn": "Citiți răspunsurile în acest chat.",

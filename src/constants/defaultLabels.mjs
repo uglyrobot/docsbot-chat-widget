@@ -5,6 +5,7 @@ export const defaultLabels = {
   ticketSubmitted: "Your request has been sent to support.",
   waitingForAgent: "Waiting for a support agent…",
   helpdeskError: "Could not reach support. Please try again.",
+  helpdeskTyping: "{name} is typing…",
   helpdeskTeam: "Support team",
   helpdeskDetails: "More details (optional)",
   helpdeskReturn: "Read replies in this chat.",

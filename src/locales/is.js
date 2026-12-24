@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "Beiðnin þín hefur verið send til þjónustudeildar.",
     "waitingForAgent": "Bíður eftir þjónustufulltrúa…",
     "helpdeskError": "Ekki tókst að ná sambandi við þjónustudeild. Reyndu aftur.",
+    "helpdeskTyping": "{name} skrifar…",
     "helpdeskTeam": "Þjónustuteymi",
     "helpdeskDetails": "Nánari upplýsingar (valfrjálst)",
     "helpdeskReturn": "Lestu svörin hér í spjallinu.",

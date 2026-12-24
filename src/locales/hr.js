@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "Vaš zahtjev poslan je podršci.",
     "waitingForAgent": "Čekanje djelatnika podrške…",
     "helpdeskError": "Nije moguće kontaktirati podršku. Pokušajte ponovno.",
+    "helpdeskTyping": "{name} piše…",
     "helpdeskTeam": "Tim za podršku",
     "helpdeskDetails": "Više pojedinosti (neobavezno)",
     "helpdeskReturn": "Pročitajte odgovore u ovom razgovoru.",

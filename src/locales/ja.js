@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "お問い合わせをサポートに送信しました。",
     "waitingForAgent": "サポート担当者を待っています…",
     "helpdeskError": "サポートに接続できませんでした。もう一度お試しください。",
+    "helpdeskTyping": "{name}さんが入力中です…",
     "helpdeskTeam": "サポートチーム",
     "helpdeskDetails": "追加情報（任意）",
     "helpdeskReturn": "返信はこのチャットでご確認ください。",

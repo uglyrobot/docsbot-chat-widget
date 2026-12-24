@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "Jūsų užklausa išsiųsta pagalbos tarnybai.",
     "waitingForAgent": "Laukiama pagalbos darbuotojo…",
     "helpdeskError": "Nepavyko susisiekti su pagalbos tarnyba. Bandykite dar kartą.",
+    "helpdeskTyping": "{name} rašo…",
     "helpdeskTeam": "Pagalbos komanda",
     "helpdeskDetails": "Daugiau informacijos (nebūtina)",
     "helpdeskReturn": "Atsakymus skaitykite šiame pokalbyje.",

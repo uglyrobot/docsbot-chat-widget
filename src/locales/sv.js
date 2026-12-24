@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "Din förfrågan har skickats till supporten.",
     "waitingForAgent": "Väntar på en supportmedarbetare…",
     "helpdeskError": "Det gick inte att nå supporten. Försök igen.",
+    "helpdeskTyping": "{name} skriver…",
     "helpdeskTeam": "Supportteamet",
     "helpdeskDetails": "Mer information (valfritt)",
     "helpdeskReturn": "Läs svaren i den här chatten.",

@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "თქვენი მოთხოვნა მხარდაჭერას გაეგზავნა.",
     "waitingForAgent": "ველოდებით მხარდაჭერის თანამშრომელს…",
     "helpdeskError": "მხარდაჭერასთან დაკავშირება ვერ მოხერხდა. სცადეთ ხელახლა.",
+    "helpdeskTyping": "{name} წერს…",
     "helpdeskTeam": "მხარდაჭერის გუნდი",
     "helpdeskDetails": "დამატებითი ინფორმაცია (არასავალდებულო)",
     "helpdeskReturn": "პასუხები წაიკითხეთ ამ ჩატში.",

@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "La teva sol·licitud s’ha enviat a suport.",
     "waitingForAgent": "Esperant un agent de suport…",
     "helpdeskError": "No s’ha pogut contactar amb suport. Torna-ho a provar.",
+    "helpdeskTyping": "{name} està escrivint…",
     "helpdeskTeam": "Equip de suport",
     "helpdeskDetails": "Més detalls (opcional)",
     "helpdeskReturn": "Llegeix les respostes en aquest xat.",

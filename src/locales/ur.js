@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "آپ کی درخواست سپورٹ کو بھیج دی گئی ہے۔",
     "waitingForAgent": "سپورٹ ایجنٹ کا انتظار ہے…",
     "helpdeskError": "سپورٹ سے رابطہ نہیں ہو سکا۔ براہ کرم دوبارہ کوشش کریں۔",
+    "helpdeskTyping": "{name} ٹائپ کر رہے ہیں…",
     "helpdeskTeam": "سپورٹ ٹیم",
     "helpdeskDetails": "مزید تفصیلات (اختیاری)",
     "helpdeskReturn": "جوابات اسی چیٹ میں پڑھیں۔",

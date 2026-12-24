@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "Ombi lako limetumwa kwa usaidizi.",
     "waitingForAgent": "Inasubiri mhudumu wa usaidizi…",
     "helpdeskError": "Imeshindikana kuwasiliana na usaidizi. Tafadhali jaribu tena.",
+    "helpdeskTyping": "{name} anaandika…",
     "helpdeskTeam": "Timu ya usaidizi",
     "helpdeskDetails": "Maelezo zaidi (si lazima)",
     "helpdeskReturn": "Soma majibu kwenye gumzo hili.",

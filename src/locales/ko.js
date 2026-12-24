@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "요청이 지원팀에 전달되었습니다.",
     "waitingForAgent": "지원 담당자를 기다리는 중…",
     "helpdeskError": "지원팀에 연결할 수 없습니다. 다시 시도해 주세요.",
+    "helpdeskTyping": "{name}님이 입력 중입니다…",
     "helpdeskTeam": "지원팀",
     "helpdeskDetails": "추가 정보(선택 사항)",
     "helpdeskReturn": "이 채팅에서 답변을 확인하세요.",

@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "Ваш запит надіслано до служби підтримки.",
     "waitingForAgent": "Очікування працівника підтримки…",
     "helpdeskError": "Не вдалося зв’язатися з підтримкою. Спробуйте ще раз.",
+    "helpdeskTyping": "{name} пише…",
     "helpdeskTeam": "Служба підтримки",
     "helpdeskDetails": "Додаткові відомості (необов’язково)",
     "helpdeskReturn": "Читайте відповіді в цьому чаті.",

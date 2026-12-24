@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "درخواست شما به پشتیبانی ارسال شد.",
     "waitingForAgent": "در انتظار کارشناس پشتیبانی…",
     "helpdeskError": "ارتباط با پشتیبانی برقرار نشد. دوباره تلاش کنید.",
+    "helpdeskTyping": "{name} در حال تایپ است…",
     "helpdeskTeam": "تیم پشتیبانی",
     "helpdeskDetails": "جزئیات بیشتر (اختیاری)",
     "helpdeskReturn": "پاسخ‌ها را در این گفت‌وگو بخوانید.",

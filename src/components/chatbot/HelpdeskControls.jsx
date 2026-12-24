@@ -79,7 +79,7 @@ export function HelpdeskUploadButton({ uploads, upload, labels, disabled }) {
 	);
 }
 
-export function HelpdeskControls({ ticket, replied, uploads, labels, Icon, disabled, onAction, onReset }) {
+export function HelpdeskControls({ typing, ticket, replied, uploads, labels, Icon, disabled, onAction, onReset }) {
 	const [step, setStep] = useState('');
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState(false);
@@ -181,9 +181,13 @@ export function HelpdeskControls({ ticket, replied, uploads, labels, Icon, disab
 		<div className="docsbot-helpdesk-tools">
 			<details>
 				<summary ref={actions} onKeyDown={closeDisclosure}>
-					<span className="docsbot-helpdesk-notice-icon"><Icon kind={offline || replied ? 'success' : 'waiting'} /></span>
+					<span className="docsbot-helpdesk-notice-icon">
+						{typing ? <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="currentColor">
+							{[4, 9, 14].map(x => <circle key={x} cx={x} cy="9" r="1.6" />)}
+						</svg> : <Icon kind={offline || replied ? 'success' : 'waiting'} />}
+					</span>
 					<span className="docsbot-helpdesk-channel" role="status">
-						<span>{replied ? labels.helpdeskTeam : offline ? labels.ticketSubmitted : labels.waitingForAgent}</span>
+						<span>{typing ? labels.helpdeskTyping.replace('{name}', typing.name || labels.helpdeskTeam) : replied ? labels.helpdeskTeam : offline ? labels.ticketSubmitted : labels.waitingForAgent}</span>
 						{(offline || (delayed && !replied)) && <small>{labels.helpdeskReturn}</small>}
 					</span>
 					<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="m4 7 5 5 5-5"/></svg>

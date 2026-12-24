@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "Ձեր հարցումն ուղարկվել է աջակցությանը։",
     "waitingForAgent": "Սպասում ենք աջակցության մասնագետին…",
     "helpdeskError": "Չհաջողվեց կապվել աջակցության հետ։ Կրկին փորձեք։",
+    "helpdeskTyping": "{name} գրում է…",
     "helpdeskTeam": "Աջակցման թիմ",
     "helpdeskDetails": "Լրացուցիչ մանրամասներ (ըստ ցանկության)",
     "helpdeskReturn": "Կարդացեք պատասխաններն այս զրույցում։",

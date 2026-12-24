@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "Jūsu pieprasījums ir nosūtīts atbalsta dienestam.",
     "waitingForAgent": "Gaida atbalsta darbinieku…",
     "helpdeskError": "Neizdevās sazināties ar atbalsta dienestu. Mēģiniet vēlreiz.",
+    "helpdeskTyping": "{name} raksta…",
     "helpdeskTeam": "Atbalsta komanda",
     "helpdeskDetails": "Papildu informācija (neobligāti)",
     "helpdeskReturn": "Lasiet atbildes šajā tērzēšanā.",

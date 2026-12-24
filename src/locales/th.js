@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "ส่งคำขอของคุณไปยังฝ่ายสนับสนุนแล้ว",
     "waitingForAgent": "กำลังรอเจ้าหน้าที่ฝ่ายสนับสนุน…",
     "helpdeskError": "ไม่สามารถติดต่อฝ่ายสนับสนุนได้ โปรดลองอีกครั้ง",
+    "helpdeskTyping": "{name} กำลังพิมพ์…",
     "helpdeskTeam": "ทีมสนับสนุน",
     "helpdeskDetails": "รายละเอียดเพิ่มเติม (ไม่บังคับ)",
     "helpdeskReturn": "อ่านคำตอบในแชทนี้",

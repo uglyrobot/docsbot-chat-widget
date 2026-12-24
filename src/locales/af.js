@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "Jou versoek is na ondersteuning gestuur.",
     "waitingForAgent": "Wag vir ’n ondersteuningsagent…",
     "helpdeskError": "Kon nie ondersteuning bereik nie. Probeer asseblief weer.",
+    "helpdeskTyping": "{name} tik…",
     "helpdeskTeam": "Ondersteuningspan",
     "helpdeskDetails": "Meer besonderhede (opsioneel)",
     "helpdeskReturn": "Lees antwoorde in hierdie klets.",

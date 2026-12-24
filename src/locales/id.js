@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "Permintaan Anda telah dikirim ke dukungan.",
     "waitingForAgent": "Menunggu petugas dukungan…",
     "helpdeskError": "Tidak dapat menghubungi dukungan. Silakan coba lagi.",
+    "helpdeskTyping": "{name} sedang mengetik…",
     "helpdeskTeam": "Tim dukungan",
     "helpdeskDetails": "Detail tambahan (opsional)",
     "helpdeskReturn": "Baca balasan di obrolan ini.",

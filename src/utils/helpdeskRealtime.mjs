@@ -1,5 +1,6 @@
-// HTTP snapshots are authoritative. Socket frames are only invalidations.
-export function startHelpdeskRealtime({ getGrant, refresh, onError = () => {}, isCurrent = () => true, socketFactory = (url, protocols) => new WebSocket(url, protocols), documentRef = document, now = Date.now, random = Math.random, timers = globalThis, retryBaseMs = 1000, retryMaxMs = 60000, fallbackBaseMs = 5000, fallbackMaxMs = 30000, disabledRetryMs = 300000, connectTimeoutMs = 10000, heartbeatIntervalMs = 30000, heartbeatTimeoutMs = 10000 }) {
+import { createTyping } from './helpdeskTyping.mjs'
+// HTTP snapshots are authoritative. Typing never invalidates data.
+export function startHelpdeskRealtime({ getGrant, onTyping, refresh, onError = () => {}, isCurrent = () => true, socketFactory = (url, protocols) => new WebSocket(url, protocols), documentRef = document, now = Date.now, random = Math.random, timers = globalThis, retryBaseMs = 1000, retryMaxMs = 60000, fallbackBaseMs = 5000, fallbackMaxMs = 30000, disabledRetryMs = 300000, connectTimeoutMs = 10000, heartbeatIntervalMs = 30000, heartbeatTimeoutMs = 10000 }) {
   let stopped = false, socket = null, healthy = false, dirty = false, fetching = false;
   let reconnectTimer, fallbackTimer, expiryTimer, connectTimer, refreshTimer, heartbeatTimer, pongTimer;
   let retryAttempt = 0, fallbackDelay = fallbackBaseMs;
@@ -7,6 +8,8 @@ export function startHelpdeskRealtime({ getGrant, refresh, onError = () => {}, i
   const active = () => !stopped && isCurrent();
   const clear = timer => { if (timer != null) timers.clearTimeout(timer); };
   const visible = () => !documentRef?.hidden;
+  const typing = createTyping(onTyping, () => active() && visible(), now);
+  let negotiate = !!onTyping;
   const requestRefresh = () => {
     if (!active()) return;
     dirty = true;
@@ -54,6 +57,8 @@ export function startHelpdeskRealtime({ getGrant, refresh, onError = () => {}, i
     }, heartbeatIntervalMs);
   };
   const disconnect = () => {
+    if (socket && !healthy) negotiate = false;
+    typing.reset();
     const previous = socket;
     socket = null; healthy = false;
     clearHeartbeat();
@@ -70,7 +75,7 @@ export function startHelpdeskRealtime({ getGrant, refresh, onError = () => {}, i
   const connect = async () => {
     if (!active() || socket) return;
     try {
-      const grant = await getGrant({signal:abort.signal});
+      const grant = await getGrant({signal:abort.signal, typing:negotiate});
       if (!active()) return;
       if (grant?.enabled === false) { scheduleReconnect(disabledRetryMs); return; }
       const parsed = new URL(grant?.url);
@@ -84,8 +89,10 @@ export function startHelpdeskRealtime({ getGrant, refresh, onError = () => {}, i
         if (!active() || socket !== next) return;
         if (event.data === 'pong') { scheduleHeartbeat(); return; }
         let frame; try { frame = JSON.parse(event.data); } catch { return; }
+        if (frame?.v === 1 && frame.type === 'typing') { typing.receive(frame); return; }
         if (frame?.v !== 1 || (frame.type !== 'ready' && frame.type !== 'invalidate')) return;
         if (frame.type === 'ready') {
+          if (frame.typing === true && negotiate) typing.enable(next);
           healthy = true; retryAttempt = 0;
           clear(connectTimer); connectTimer = null;
           clear(fallbackTimer); fallbackTimer = null;
@@ -99,16 +106,17 @@ export function startHelpdeskRealtime({ getGrant, refresh, onError = () => {}, i
       if (active()) { disconnect(); scheduleReconnect(); }
     }
   };
-  const onVisibilityChange = () => { if (!active()) return; if (visible()) { requestRefresh(); scheduleHeartbeat(); } else clearHeartbeat(); };
+  const onVisibilityChange = () => { if (!active()) return; if (visible()) { requestRefresh(); scheduleHeartbeat(); } else { typing.reset(false); clearHeartbeat(); } };
   documentRef?.addEventListener?.('visibilitychange', onVisibilityChange);
   requestRefresh();
   scheduleFallback();
   void connect();
-  return () => {
+  const stop = () => {
     stopped = true;
     abort.abort();
     documentRef?.removeEventListener?.('visibilitychange', onVisibilityChange);
     clear(reconnectTimer); clear(fallbackTimer); clear(refreshTimer);
     disconnect();
   };
+  return Object.assign(stop, {typing:typing.input});
 }

@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "Pyyntösi on lähetetty tukeen.",
     "waitingForAgent": "Odotetaan tukihenkilöä…",
     "helpdeskError": "Tukeen ei saatu yhteyttä. Yritä uudelleen.",
+    "helpdeskTyping": "{name} kirjoittaa…",
     "helpdeskTeam": "Tukitiimi",
     "helpdeskDetails": "Lisätiedot (valinnainen)",
     "helpdeskReturn": "Lue vastaukset tästä keskustelusta.",

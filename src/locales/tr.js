@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "Talebiniz destek ekibine gönderildi.",
     "waitingForAgent": "Bir destek temsilcisi bekleniyor…",
     "helpdeskError": "Destek ekibine ulaşılamadı. Lütfen tekrar deneyin.",
+    "helpdeskTyping": "{name} yazıyor…",
     "helpdeskTeam": "Destek ekibi",
     "helpdeskDetails": "Ek bilgiler (isteğe bağlı)",
     "helpdeskReturn": "Yanıtları bu sohbette okuyun.",

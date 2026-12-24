@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "Vaša požiadavka bola odoslaná podpore.",
     "waitingForAgent": "Čaká sa na pracovníka podpory…",
     "helpdeskError": "Podporu sa nepodarilo kontaktovať. Skúste to znova.",
+    "helpdeskTyping": "{name} píše…",
     "helpdeskTeam": "Tím podpory",
     "helpdeskDetails": "Ďalšie podrobnosti (voliteľné)",
     "helpdeskReturn": "Odpovede si prečítajte v tomto čete.",

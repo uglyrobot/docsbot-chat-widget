@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "Yêu cầu của bạn đã được gửi đến bộ phận hỗ trợ.",
     "waitingForAgent": "Đang chờ nhân viên hỗ trợ…",
     "helpdeskError": "Không thể liên hệ bộ phận hỗ trợ. Vui lòng thử lại.",
+    "helpdeskTyping": "{name} đang nhập…",
     "helpdeskTeam": "Đội ngũ hỗ trợ",
     "helpdeskDetails": "Thông tin thêm (không bắt buộc)",
     "helpdeskReturn": "Đọc câu trả lời trong cuộc trò chuyện này.",

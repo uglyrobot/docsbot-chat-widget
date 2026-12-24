@@ -361,6 +361,11 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	const helpdeskEnabled = isAgent && helpdesk?.enabled === true;
 	const helpdeskKey = helpdeskStorageKey(teamId, historyKey);
 	const liveSupport = isLiveHelpdesk(helpdeskTicket);
+	const [typingStaff, setTypingStaff] = useState([]);
+	const liveChat = liveSupport && helpdeskTicket?.mode === 'live';
+	useEffect(() => {
+		if (!liveChat || (!isOpen && !isEmbeddedBox)) helpdeskRealtimeStopRef.current?.typing(false);
+	}, [liveChat, isOpen, isEmbeddedBox]);
 	const movedToEmail = helpdeskTicket?.movedToEmail === true;
 	const uploads = useHelpdeskFiles(liveSupport);
 	const useImageUpload = configuredImageUpload && !liveSupport && !movedToEmail;
@@ -1734,8 +1739,9 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 			isCurrent,
 			refresh: options => refreshHelpdesk(session, options),
 			onError: () => { if (isCurrent()) setHelpdeskError(true); },
-			getGrant: async ({ signal }) => {
-				const response = await helpdeskFetch(`${helpdeskUrl(session)}/realtime`, {
+			onTyping: liveChat ? setTypingStaff : undefined,
+			getGrant: async ({ signal, typing }) => {
+				const response = await helpdeskFetch(`${helpdeskUrl(session)}/realtime${typing ? '?typing=1' : ''}`, {
 					method: 'POST', headers: helpdeskHeaders(session), cache: 'no-store', signal
 				});
 				if (!response.ok) throw new Error('Realtime unavailable');
@@ -1747,7 +1753,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 			stop();
 			if (helpdeskRealtimeStopRef.current === stop) helpdeskRealtimeStopRef.current = null;
 		};
-	}, [helpdeskActive, teamId, botId, helpdeskSession?.conversationId]);
+	}, [helpdeskActive, teamId, botId, helpdeskSession?.conversationId, liveChat]);
 
 	const createConversationId = () => {
 		const conversationId = uuidv4();
@@ -3523,6 +3529,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		fetchAnswer(chatInput, useImageUpload ? imageUrls : [], { userMessageId, supportFiles: uploads.files, supportOnly: liveSupport });
 
 		// Clear the input and images after sending
+		helpdeskRealtimeStopRef.current?.typing(false);
 		setChatInput('');
 		setSelectedImages([]);
 		setImageUrls([]);
@@ -4176,7 +4183,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 										)}
 										{helpdeskError && <div className="docsbot-helpdesk-notice is-error" role="alert"><span className="docsbot-helpdesk-notice-icon"><HelpdeskIcon kind="error" /></span><div className="docsbot-helpdesk-notice-content"><span>{labels.helpdeskError}</span>{helpdeskSessionInvalid && <button className="docsbot-helpdesk-reset" type="button" onClick={refreshChatHistory}>{labels.resetChat}</button>}</div></div>}
 										{(liveSupport || movedToEmail) && (
-											<HelpdeskControls ticket={helpdeskTicket} replied={helpdeskAgentReplied} labels={labels}
+											<HelpdeskControls typing={liveChat && typingStaff.find(actor => actor.role === 'operator')} ticket={helpdeskTicket} replied={helpdeskAgentReplied} labels={labels}
 												Icon={HelpdeskIcon} uploads={uploads} disabled={isFetching}
 												onAction={changeHelpdeskChannel} onReset={refreshChatHistory} />
 										)}
@@ -4332,6 +4339,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 														);
 													}}
 													onBlur={(e) => {
+														helpdeskRealtimeStopRef.current?.typing(false);
 														const textarea =
 															e.target;
 														const form =
@@ -4345,6 +4353,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 														); // remove focused class
 													}}
 													onChange={(e) => {
+														if (liveChat) helpdeskRealtimeStopRef.current?.typing(Boolean(e.target.value.trim()));
 														setChatInput(
 															e.target.value
 														);

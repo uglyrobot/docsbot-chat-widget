@@ -57,3 +57,31 @@ test('silent half-open sockets reconnect while hidden tabs suspend heartbeat dea
   await f.timer.advance(10); assert.equal(socket.closed,true);
   await f.timer.advance(10); assert.equal(f.grants(),2); f.stop();
 });
+
+test('typing needs negotiation and stops on hide without polling or carrying over to a legacy connection', async () => {
+  const updates = [];
+  const f = setup({ onTyping: actors => updates.push(actors) });
+  await flush();
+  const first = f.sockets[0];
+  f.stop.typing(true);
+  assert.equal(first.lastSent, undefined);
+  first.message({v:1, type:'ready', typing:true});
+  await flush();
+  const reads = f.requests.length;
+  f.stop.typing(true);
+  assert.equal(first.lastSent, 'typing');
+  first.message({v:1, type:'typing', key:'a', role:'operator', name:'Alex', active:true});
+  assert.deepEqual(updates.at(-1), [{role:'operator', name:'Alex'}]);
+  f.doc.hidden = true;
+  f.listeners.get('visibilitychange')();
+  assert.equal(first.lastSent, 'idle');
+  assert.deepEqual(updates.at(-1), []);
+  assert.equal(f.requests.length, reads);
+  f.doc.hidden = false;
+  first.fail();
+  await f.timer.advance(10);
+  f.sockets[1].message({v:1, type:'ready'});
+  f.stop.typing(true);
+  assert.equal(f.sockets[1].lastSent, undefined);
+  f.stop();
+});

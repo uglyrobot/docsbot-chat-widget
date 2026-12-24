@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "Kérését elküldtük az ügyfélszolgálatnak.",
     "waitingForAgent": "Várakozás egy ügyfélszolgálati munkatársra…",
     "helpdeskError": "Nem sikerült elérni az ügyfélszolgálatot. Próbálja újra.",
+    "helpdeskTyping": "{name} gépel…",
     "helpdeskTeam": "Ügyfélszolgálat",
     "helpdeskDetails": "További részletek (nem kötelező)",
     "helpdeskReturn": "A válaszokat itt olvashatja.",

@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "Forespørselen din er sendt til brukerstøtte.",
     "waitingForAgent": "Venter på en kundebehandler…",
     "helpdeskError": "Kunne ikke kontakte brukerstøtte. Prøv igjen.",
+    "helpdeskTyping": "{name} skriver…",
     "helpdeskTeam": "Kundestøtte",
     "helpdeskDetails": "Flere detaljer (valgfritt)",
     "helpdeskReturn": "Les svarene i denne chatten.",

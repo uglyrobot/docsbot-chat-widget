@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "Permintaan anda telah dihantar kepada sokongan.",
     "waitingForAgent": "Menunggu ejen sokongan…",
     "helpdeskError": "Tidak dapat menghubungi sokongan. Sila cuba lagi.",
+    "helpdeskTyping": "{name} sedang menaip…",
     "helpdeskTeam": "Pasukan sokongan",
     "helpdeskDetails": "Maklumat lanjut (pilihan)",
     "helpdeskReturn": "Baca balasan dalam sembang ini.",

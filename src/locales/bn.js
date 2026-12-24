@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "আপনার অনুরোধ সাপোর্টে পাঠানো হয়েছে।",
     "waitingForAgent": "সাপোর্ট এজেন্টের জন্য অপেক্ষা করা হচ্ছে…",
     "helpdeskError": "সাপোর্টে যোগাযোগ করা যায়নি। আবার চেষ্টা করুন।",
+    "helpdeskTyping": "{name} টাইপ করছেন…",
     "helpdeskTeam": "সহায়তা দল",
     "helpdeskDetails": "আরও তথ্য (ঐচ্ছিক)",
     "helpdeskReturn": "এই চ্যাটে উত্তর পড়ুন।",

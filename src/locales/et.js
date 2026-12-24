@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "Teie päring saadeti kasutajatoele.",
     "waitingForAgent": "Ootame kasutajatoe töötajat…",
     "helpdeskError": "Kasutajatoega ei õnnestunud ühendust saada. Proovige uuesti.",
+    "helpdeskTyping": "{name} kirjutab…",
     "helpdeskTeam": "Kasutajatugi",
     "helpdeskDetails": "Lisateave (valikuline)",
     "helpdeskReturn": "Loe vastuseid siit vestlusest.",

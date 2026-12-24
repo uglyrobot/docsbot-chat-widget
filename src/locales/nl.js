@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "Je verzoek is naar de klantenservice gestuurd.",
     "waitingForAgent": "Wachten op een supportmedewerker…",
     "helpdeskError": "De klantenservice is niet bereikbaar. Probeer het opnieuw.",
+    "helpdeskTyping": "{name} typt…",
     "helpdeskTeam": "Supportteam",
     "helpdeskDetails": "Meer informatie (optioneel)",
     "helpdeskReturn": "Lees de antwoorden in deze chat.",

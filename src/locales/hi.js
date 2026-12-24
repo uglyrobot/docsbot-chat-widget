@@ -6,6 +6,7 @@ export default {
     "ticketSubmitted": "आपका अनुरोध सहायता टीम को भेज दिया गया है।",
     "waitingForAgent": "सहायता एजेंट की प्रतीक्षा की जा रही है…",
     "helpdeskError": "सहायता टीम से संपर्क नहीं हो सका। कृपया फिर प्रयास करें।",
+    "helpdeskTyping": "{name} टाइप कर रहे हैं…",
     "helpdeskTeam": "सहायता टीम",
     "helpdeskDetails": "अधिक जानकारी (वैकल्पिक)",
     "helpdeskReturn": "इस चैट में जवाब पढ़ें।",
