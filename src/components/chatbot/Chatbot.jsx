@@ -1751,8 +1751,8 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 				}
 				return true;
 			} : undefined,
-			getGrant: async ({ signal, typing, delivery }) => {
-				const response = await helpdeskFetch(`${helpdeskUrl(session)}/realtime${typing ? (delivery ? '?typing=1&delivery=1' : '?typing=1') : ''}`, {
+			getGrant: async ({ signal }) => {
+				const response = await helpdeskFetch(`${helpdeskUrl(session)}/realtime`, {
 					method: 'POST', headers: helpdeskHeaders(session), cache: 'no-store', signal
 				});
 				if (!response.ok) throw new Error('Realtime unavailable');

@@ -11,7 +11,7 @@ function setup(overrides={}) {
   const doc={hidden:false,addEventListener:(name,fn)=>listeners.set(name,fn),removeEventListener:(name)=>listeners.delete(name)};
   const stop = startHelpdeskRealtime({ timers:timer, now:timer.now, random:()=>0.5, documentRef:doc,
     retryBaseMs:10,retryMaxMs:100,fallbackBaseMs:20,fallbackMaxMs:80,disabledRetryMs:500,connectTimeoutMs:50,heartbeatIntervalMs:100000,heartbeatTimeoutMs:10,
-    getGrant:async()=>{ grants++; return {enabled:true,url:'wss://gateway.example/connect',token:`token${grants}`,expiresAt:timer.now()+60000}; },
+    getGrant:async()=>{ grants++; return {enabled:true,url:'wss://gateway.example/connect',token:`token${grants}`,expiresAt:new Date(timer.now()+60000).toISOString()}; },
     refresh:async()=>{requests.push('refresh');}, socketFactory:(url,protocols)=>{const socket={url,protocols,close(){this.closed=true;},send(value){this.lastSent=value;},pong(){this.onmessage?.({data:'pong'});},message(frame){this.onmessage?.({data:JSON.stringify(frame)});},fail(){this.onclose?.();}};sockets.push(socket);return socket;},
     ...overrides });
   return {timer,sockets,requests,doc,listeners,stop,grants:()=>grants};
@@ -38,7 +38,7 @@ test('disabled gateway uses adaptive snapshots without repeated grant requests',
 });
 test('stopping during grant prevents opening a socket or running late snapshots', async () => {
   let resolveGrant; const f=setup({getGrant:()=>new Promise(r=>{resolveGrant=r;})}); await flush(); f.stop();
-  resolveGrant({enabled:true,url:'wss://gateway.example/connect',token:'secret',expiresAt:f.timer.now()+60000}); await flush();
+  resolveGrant({enabled:true,url:'wss://gateway.example/connect',token:'secret',expiresAt:new Date(f.timer.now()+60000).toISOString()}); await flush();
   assert.equal(f.sockets.length,0); await f.timer.advance(1000); assert.equal(f.requests.length,1);
 });
 test('lease expiry renews using a new grant and handshake timeout falls back', async () => {
@@ -58,7 +58,7 @@ test('silent half-open sockets reconnect while hidden tabs suspend heartbeat dea
   await f.timer.advance(10); assert.equal(f.grants(),2); f.stop();
 });
 
-test('typing needs negotiation and stops on hide without polling or carrying over to a legacy connection', async () => {
+test('typing stops on hide and needs fresh permission on reconnect', async () => {
   const updates = [];
   const f = setup({ onTyping: actors => updates.push(actors) });
   await flush();

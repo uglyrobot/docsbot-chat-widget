@@ -9,8 +9,6 @@ export function startHelpdeskRealtime({ getGrant, onTyping, onDelivery, refresh,
   const clear = timer => { if (timer != null) timers.clearTimeout(timer); };
   const visible = () => !documentRef?.hidden;
   const typing = createTyping(onTyping, () => active() && visible(), now);
-  let negotiate = !!onTyping;
-  let delivery = !!onDelivery;
   const requestRefresh = () => {
     if (!active()) return;
     dirty = true;
@@ -58,7 +56,6 @@ export function startHelpdeskRealtime({ getGrant, onTyping, onDelivery, refresh,
     }, heartbeatIntervalMs);
   };
   const disconnect = () => {
-    if (socket && !healthy) { negotiate = false; delivery = false; }
     typing.reset();
     const previous = socket;
     socket = null; healthy = false;
@@ -76,11 +73,11 @@ export function startHelpdeskRealtime({ getGrant, onTyping, onDelivery, refresh,
   const connect = async () => {
     if (!active() || socket) return;
     try {
-      const grant = await getGrant({signal:abort.signal, typing:negotiate, delivery});
+      const grant = await getGrant({signal:abort.signal});
       if (!active()) return;
       if (grant?.enabled === false) { scheduleReconnect(disabledRetryMs); return; }
       const parsed = new URL(grant?.url);
-      const expires = typeof grant.expiresAt === 'number' ? (grant.expiresAt < 1e12 ? grant.expiresAt * 1000 : grant.expiresAt) : Date.parse(grant.expiresAt);
+      const expires = typeof grant.expiresAt === 'string' ? Date.parse(grant.expiresAt) : NaN;
       if (grant?.enabled !== true || parsed.protocol !== 'wss:' || parsed.username || parsed.password || parsed.search || parsed.hash || typeof grant.token !== 'string' || !/^[A-Za-z0-9._-]+$/.test(grant.token) || !Number.isFinite(expires) || expires <= now() + 5000) throw new Error('Invalid realtime grant');
       const next = socketFactory(parsed.href, ['docsbot.helpdesk.v1', `grant.${grant.token}`]);
       socket = next;
@@ -91,13 +88,13 @@ export function startHelpdeskRealtime({ getGrant, onTyping, onDelivery, refresh,
         if (event.data === 'pong') { scheduleHeartbeat(); return; }
         let frame; try { frame = JSON.parse(event.data); } catch { return; }
         if (frame?.v === 1 && frame.type === 'delivery') {
-          if (!healthy || fetching || !delivery || !onDelivery(frame)) requestRefresh();
+          if (!healthy || fetching || !onDelivery?.(frame)) requestRefresh();
           return;
         }
         if (frame?.v === 1 && frame.type === 'typing') { typing.receive(frame); return; }
         if (frame?.v !== 1 || (frame.type !== 'ready' && frame.type !== 'invalidate')) return;
         if (frame.type === 'ready') {
-          if (frame.typing === true && negotiate) typing.enable(next);
+          if (frame.typing === true && onTyping) typing.enable(next);
           healthy = true; retryAttempt = 0;
           clear(connectTimer); connectTimer = null;
           clear(fallbackTimer); fallbackTimer = null;
