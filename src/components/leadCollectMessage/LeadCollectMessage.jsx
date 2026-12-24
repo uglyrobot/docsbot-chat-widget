@@ -12,6 +12,8 @@ export const LeadCollectMessage = ({
 	const [leadFormValues, setLeadFormValues] = useState({});
 	const [touchedFieldKeys, setTouchedFieldKeys] = useState({});
 	const [hasSubmitted, setHasSubmitted] = useState(false);
+	const [saving, setSaving] = useState(false);
+	const [failed, setFailed] = useState(false);
 	const [isWide, setIsWide] = useState(false);
 	const leadMessageRef = useRef(null);
 
@@ -76,8 +78,9 @@ export const LeadCollectMessage = ({
 						<form
 							className="space-y-4 w-full"
 							onInvalid={() => setHasSubmitted(true)}
-							onSubmit={(event) => {
+							onSubmit={async (event) => {
 								event.preventDefault();
+								if (saving) return;
 								setHasSubmitted(true);
 								if (
 									event.currentTarget.reportValidity &&
@@ -101,7 +104,15 @@ export const LeadCollectMessage = ({
 								});
 
 								if (typeof onLeadCollectSubmit === 'function') {
-									onLeadCollectSubmit({ metadata }, event);
+									setSaving(true);
+									setFailed(false);
+									try {
+										if (await onLeadCollectSubmit({ metadata }, event) === false) setFailed(true);
+									} catch {
+										setFailed(true);
+									} finally {
+										setSaving(false);
+									}
 								}
 							}}
 						>
@@ -116,7 +127,7 @@ export const LeadCollectMessage = ({
 									`Field ${index + 1}`;
 								const inputType = field.type || 'text';
 								const fieldValue = leadFormValues[field.key || fieldKey] || '';
-								const isLocked = Boolean(field.isPrefilled);
+								const isLocked = saving || Boolean(field.isPrefilled);
 								const isFieldTouched =
 									hasSubmitted || touchedFieldKeys[fieldKey];
 								const isMissingRequired =
@@ -352,9 +363,10 @@ export const LeadCollectMessage = ({
 								);
 							})}
 							</div>
+								{failed && <div role="alert" className="docsbot-helpdesk-inline-error">{labels.helpdeskError}</div>}
 								<div className="flex items-center justify-end gap-3 pt-2">
 									<button
-										type="submit"
+										type="submit" disabled={saving}
 										className="rounded-md px-4 py-2 text-sm font-semibold shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
 										style={{
 											backgroundColor:

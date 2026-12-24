@@ -84,6 +84,19 @@ export function HelpdeskControls({ ticket, replied, uploads, labels, Icon, disab
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState(false);
 	const [invite, setInvite] = useState(null);
+	const [delayed, setDelayed] = useState(false);
+	// Keep ownership unchanged. Surface the existing choices once, including on reload.
+	useEffect(() => {
+		setDelayed(false);
+		if (ticket.mode !== 'live' || replied || ticket.movedToEmail) return;
+		const elapsed = Math.max(0, Date.now() - Date.parse(ticket.createdAt)) || 0;
+		const timer = setTimeout(() => {
+			setDelayed(true);
+			const disclosure = actions.current?.closest('details');
+			if (disclosure) disclosure.open = true;
+		}, Math.max(0, 120000 - elapsed));
+		return () => clearTimeout(timer);
+	}, [ticket.conversationId, ticket.createdAt, ticket.mode, ticket.movedToEmail, replied]);
 	const firstField = useRef(null);
 	const actions = useRef(null);
 	const leaveStep = () => {
@@ -171,7 +184,7 @@ export function HelpdeskControls({ ticket, replied, uploads, labels, Icon, disab
 					<span className="docsbot-helpdesk-notice-icon"><Icon kind={offline || replied ? 'success' : 'waiting'} /></span>
 					<span className="docsbot-helpdesk-channel" role="status">
 						<span>{replied ? labels.helpdeskTeam : offline ? labels.ticketSubmitted : labels.waitingForAgent}</span>
-						{offline && <small>{labels.helpdeskReturn}</small>}
+						{(offline || (delayed && !replied)) && <small>{labels.helpdeskReturn}</small>}
 					</span>
 					<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="m4 7 5 5 5-5"/></svg>
 				</summary>

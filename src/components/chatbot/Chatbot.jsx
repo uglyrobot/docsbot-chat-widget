@@ -1187,7 +1187,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		return true;
 	};
 
-	const captureLead = async (metadata, fields) => {
+	const captureLead = async (metadata, fields, nativeHandoff = false) => {
 		let session;
 		try { session = helpdeskActive && pendingLeadCapture?.type !== 'before_voice_call' ? await ensureHelpdeskSession() : null; } catch { return; }
 		const conversationId = session?.conversationId || getConversationId();
@@ -1195,7 +1195,8 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		const apiUrl = `${apiBase}/teams/${teamId}/bots/${botId}/conversations/${conversationId}/lead`;
 
 		try {
-			const response = await fetch(apiUrl, {
+			const request = nativeHandoff ? helpdeskFetch : fetch;
+			const response = await request(apiUrl, {
 				method: 'POST',
 				headers: {
 					'Content-Type': 'application/json',
@@ -1217,11 +1218,13 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 				return;
 			}
 
+			if (nativeHandoff && (!session || getHelpdeskSession()?.token !== session.token)) return;
 			dispatchLeadCaptureEvent({
 				conversationId,
 				fields,
 				metadata
 			});
+			return true;
 		} catch (err) {
 			console.warn('DOCSBOT: Failed to capture lead', err);
 		}
@@ -1277,7 +1280,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		}
 	};
 
-	const handleLeadCollectSubmit = (message, data, event) => {
+	const handleLeadCollectSubmit = async (message, data, event) => {
 		if (!isLeadCollectEnabled()) return;
 
 		const metadata = mergeIdentifyMetadata(identify);
@@ -1288,8 +1291,16 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		const activeLeadContext =
 			pendingLeadCapture || message?.leadContext || null;
 
-		updateIdentity(leadMetadata);
-		void captureLead(leadMetadata, data.metadata || {});
+		if (activeLeadContext?.nativePromptId && leadCollect?.mode === 'before_escalation') {
+			// Ticket creation reads the conversation metadata. Wait for it to commit.
+			const generation = helpdeskGenerationRef.current;
+			const saved = await captureLead(leadMetadata, data.metadata || {}, true);
+			if (!saved || generation !== helpdeskGenerationRef.current) return false;
+			updateIdentity(leadMetadata);
+		} else {
+			updateIdentity(leadMetadata);
+			void captureLead(leadMetadata, data.metadata || {});
+		}
 
 		if (leadCollect?.mode === 'before_escalation') {
 			setLeadCollected(true);

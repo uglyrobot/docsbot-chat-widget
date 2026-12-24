@@ -20,7 +20,7 @@ for (const mode of ['live', 'ticket']) test(`protected ${mode} escalation routes
       await route.fulfill({json:{message:{id:body.clientMessageId,type:'reply',sender:'visitor',text:body.text}}}); return;
     }
     if (route.request().method() === 'GET') expect(route.request().headers()['cache-control']).toBe('no-store');
-    if (route.request().method() === 'POST') { expect(route.request().postDataJSON().mode).toBe(mode); ticket = {mode,status:'open',aiPaused:true}; }
+    if (route.request().method() === 'POST') { expect(route.request().postDataJSON().mode).toBe(mode); ticket = {mode,status:'open',aiPaused:true,createdAt:new Date(Date.now()-121000).toISOString(),canMoveToEmail:true}; }
     await route.fulfill({json:{ticket,messages}});
   });
   await page.route('https://api.docsbot.ai/teams/**/chat-agent', async route => {
@@ -38,6 +38,13 @@ for (const mode of ['live', 'ticket']) test(`protected ${mode} escalation routes
   expect(await page.evaluate(() => DocsBotAI.startVoiceCall())).toBe(false);
   await root.getByRole('button',{name:'Contact support'}).click();
   await expect(root.getByText(mode === 'ticket' ? 'Your request has been sent to support.' : 'Waiting for a support agent…')).toBeVisible();
+  if (mode === 'live') {
+    await expect(root.getByText('Read replies in this chat.')).toBeVisible();
+    await expect(root.getByRole('button',{name:'Continue by email'})).toBeVisible();
+    await expect(root.getByRole('button',{name:'Close request and return to AI'})).toBeVisible();
+    expect(aiRequests).toBe(1);
+    if (process.env.HELPDESK_CAPTURE) await root.screenshot({path:process.env.HELPDESK_CAPTURE});
+  }
   await input.fill('Hello operator'); await input.press('Enter');
   await expect(input).toHaveValue('Hello operator');
   await input.press('Enter');
@@ -306,4 +313,48 @@ test('expiry removes the one-time destination, returns focus and retains human c
   expect(stored).not.toContain(address);
   expect(stored).not.toContain('guest@example.org');
   expect(attempts).toEqual(['','/continue']);
+});
+
+test('before escalation collects name and email on the same protected live thread', async ({page}) => {
+  const leadCollect = {enabled:true, mode:'before_escalation', fields:[
+    {key:'name',label:'Name',type:'text',required:true},
+    {key:'email',label:'Email',type:'email',required:true}
+  ]};
+  await installWidgetMocks(page,{...mockWidgetConfig,isAgent:true,useEscalation:true,questions:[],helpdesk:{enabled:true,mode:'live'},leadCollect});
+  const actions = [];
+  let failOnce = true;
+  let ticket = null;
+  await page.route('https://api.docsbot.ai/teams/**/helpdesk/sessions', route=>route.fulfill({json:{conversationId:'hd_contact',token:'fixture'}}));
+  await page.route('https://api.docsbot.ai/teams/**/conversations/hd_contact/lead', route=>{
+    expect(route.request().headers()['x-helpdesk-token']).toBe('fixture');
+    if (failOnce) { failOnce = false; return route.fulfill({status:503}); }
+    actions.push(route.request().postDataJSON().metadata);
+    return route.fulfill({json:{}});
+  });
+  await page.route('https://api.docsbot.ai/teams/**/conversations/hd_contact/helpdesk**', route=>{
+    if (route.request().url().endsWith('/realtime')) return route.fulfill({json:{enabled:false}});
+    if (route.request().method()==='POST') {
+      actions.push('handoff');
+      ticket = {mode:'live',status:'open',aiPaused:true,createdAt:new Date().toISOString()};
+    }
+    return route.fulfill({json:{ticket,messages:[]}});
+  });
+  await page.route('**/contact-harness', route=>route.fulfill({contentType:'text/html; charset=utf-8',body:`<div id="docsbot-widget-embed" style="width:390px;height:690px"></div><script src="/chat.js"></script><script>window.ready=DocsBotAI.mount({id:'test/contact',options:{isAgent:true,useEscalation:true,leadCollect:${JSON.stringify(leadCollect)}}});</script>`}));
+  await page.goto('/contact-harness'); await page.evaluate(()=>window.ready);
+  const root=page.locator('#docsbot-widget-embed');
+  await root.locator('textarea').fill('I need support with a transfer');
+  await root.locator('textarea').press('Enter');
+  await root.getByRole('button',{name:'Contact support'}).click();
+  await root.getByLabel('Name',{exact:false}).first().fill('Mira Patel');
+  await root.getByLabel('Email').fill('mira@example.org');
+  expect(actions).toEqual([]);
+  if (process.env.HELPDESK_CONTACT) await root.screenshot({path:process.env.HELPDESK_CONTACT});
+  await root.getByRole('button',{name:'Continue'}).click();
+  await expect(root.getByRole('alert')).toBeVisible();
+  expect(actions).toEqual([]);
+  await expect(root.getByLabel('Email')).toHaveValue('mira@example.org');
+  await root.getByRole('button',{name:'Continue'}).click();
+  await expect(root.getByText('Waiting for a support agent…')).toBeVisible();
+  await expect(root.getByText('Close request and return to AI')).not.toBeVisible();
+  expect(actions).toEqual([expect.objectContaining({name:'Mira Patel',email:'mira@example.org'}),'handoff']);
 });
