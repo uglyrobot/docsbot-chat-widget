@@ -52,3 +52,22 @@ export function safeHelpdeskFilename(name) {
 // Match the server-issued UUID formats. Customer-chosen IDs can also start with hd_.
 export const isNativeConversationId = value => typeof value === 'string' &&
     /^hd_(?:email_)?[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(value);
+
+// A delta can only extend a known, active public transcript. Never copy an
+// operator ticket, attachment descriptor or author identifier from a frame.
+export function liveReplyDelta(ticket, frame) {
+  if (!isLiveHelpdesk(ticket) || ticket.mode !== 'live' || ticket.conversationId !== frame.conversationId ||
+      frame.type !== 'delivery' || frame.v !== 1 || frame.audience !== 'public') return null;
+  const { before, after, status, message } = frame;
+  const utc = value => typeof value === 'string' ? value.replace(/\+00:00$/, 'Z').replace(/(\.\d*?)0+Z$/, '$1Z').replace(/\.Z$/, 'Z') : '';
+  if (!Number.isFinite(Date.parse(after)) || !['open','pending'].includes(status)) return null;
+  if (utc(ticket.updatedAt) === utc(after)) return { unchanged:true };
+  if (!before || utc(ticket.updatedAt) !== utc(before)) return null;
+  if (message && (message.type !== 'reply' || !['agent','visitor'].includes(message.sender) ||
+      !/^(agent|visitor)_[a-f0-9]{64}$/.test(message.id) || typeof message.text !== 'string')) return null;
+  return {
+    ticket:{ ...ticket, updatedAt:after, status },
+    incremental:true,
+    messages:message ? [{ id:message.id, text:message.text, sender:message.sender, type:'reply', createdAt:after }] : [],
+  };
+}

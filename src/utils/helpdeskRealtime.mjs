@@ -1,6 +1,6 @@
 import { createTyping } from './helpdeskTyping.mjs'
 // HTTP snapshots are authoritative. Typing never invalidates data.
-export function startHelpdeskRealtime({ getGrant, onTyping, refresh, onError = () => {}, isCurrent = () => true, socketFactory = (url, protocols) => new WebSocket(url, protocols), documentRef = document, now = Date.now, random = Math.random, timers = globalThis, retryBaseMs = 1000, retryMaxMs = 60000, fallbackBaseMs = 5000, fallbackMaxMs = 30000, disabledRetryMs = 300000, connectTimeoutMs = 10000, heartbeatIntervalMs = 30000, heartbeatTimeoutMs = 10000 }) {
+export function startHelpdeskRealtime({ getGrant, onTyping, onDelivery, refresh, onError = () => {}, isCurrent = () => true, socketFactory = (url, protocols) => new WebSocket(url, protocols), documentRef = document, now = Date.now, random = Math.random, timers = globalThis, retryBaseMs = 1000, retryMaxMs = 60000, fallbackBaseMs = 5000, fallbackMaxMs = 30000, disabledRetryMs = 300000, connectTimeoutMs = 10000, heartbeatIntervalMs = 30000, heartbeatTimeoutMs = 10000 }) {
   let stopped = false, socket = null, healthy = false, dirty = false, fetching = false;
   let reconnectTimer, fallbackTimer, expiryTimer, connectTimer, refreshTimer, heartbeatTimer, pongTimer;
   let retryAttempt = 0, fallbackDelay = fallbackBaseMs;
@@ -10,6 +10,7 @@ export function startHelpdeskRealtime({ getGrant, onTyping, refresh, onError = (
   const visible = () => !documentRef?.hidden;
   const typing = createTyping(onTyping, () => active() && visible(), now);
   let negotiate = !!onTyping;
+  let delivery = !!onDelivery;
   const requestRefresh = () => {
     if (!active()) return;
     dirty = true;
@@ -57,7 +58,7 @@ export function startHelpdeskRealtime({ getGrant, onTyping, refresh, onError = (
     }, heartbeatIntervalMs);
   };
   const disconnect = () => {
-    if (socket && !healthy) negotiate = false;
+    if (socket && !healthy) { negotiate = false; delivery = false; }
     typing.reset();
     const previous = socket;
     socket = null; healthy = false;
@@ -75,7 +76,7 @@ export function startHelpdeskRealtime({ getGrant, onTyping, refresh, onError = (
   const connect = async () => {
     if (!active() || socket) return;
     try {
-      const grant = await getGrant({signal:abort.signal, typing:negotiate});
+      const grant = await getGrant({signal:abort.signal, typing:negotiate, delivery});
       if (!active()) return;
       if (grant?.enabled === false) { scheduleReconnect(disabledRetryMs); return; }
       const parsed = new URL(grant?.url);
@@ -89,6 +90,10 @@ export function startHelpdeskRealtime({ getGrant, onTyping, refresh, onError = (
         if (!active() || socket !== next) return;
         if (event.data === 'pong') { scheduleHeartbeat(); return; }
         let frame; try { frame = JSON.parse(event.data); } catch { return; }
+        if (frame?.v === 1 && frame.type === 'delivery') {
+          if (!healthy || fetching || !delivery || !onDelivery(frame)) requestRefresh();
+          return;
+        }
         if (frame?.v === 1 && frame.type === 'typing') { typing.receive(frame); return; }
         if (frame?.v !== 1 || (frame.type !== 'ready' && frame.type !== 'invalidate')) return;
         if (frame.type === 'ready') {

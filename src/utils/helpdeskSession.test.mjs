@@ -67,3 +67,17 @@ test('legacy customer identifiers are not mistaken for lost capabilities', () =>
   assert.equal(isNativeConversationId('hd_08c14a6c-c6b8-45ca-b546-a5ba819bb182'), true);
   assert.equal(isNativeConversationId('hd_email_08c14a6c-c6b8-45ca-b546-a5ba819bb182'), true);
 });
+
+test('direct delivery requires consecutive public revisions, ignores duplicates and excludes staff fields', async () => {
+  const { liveReplyDelta } = await import('./helpdeskSession.mjs');
+  const ticket = {conversationId:'c',mode:'live',aiPaused:true,status:'pending',updatedAt:'2026-01-01T01:01:00.123456+00:00'};
+  const message = {id:'agent_'+'c'.repeat(64),sender:'agent',text:'My reply',type:'reply',authorId:'internal'};
+  const frame = {v:1,type:'delivery',audience:'public',conversationId:'c',before:'2026-01-01T01:01:00.123456Z',
+    after:'2026-01-01T01:01:00.123457Z',status:'open',message};
+  const result = liveReplyDelta(ticket,frame);
+  assert.equal(result.messages[0].text,message.text);
+  assert.equal(result.messages[0].authorId,undefined);
+  assert.deepEqual(liveReplyDelta(result.ticket,frame),{unchanged:true});
+  for (const override of [{audience:'operator'}, {conversationId:'d'}, {before:'2026-01-01T01:01:00.123455Z'},
+    {message:{...message,type:'note'}}, {status:'resolved'}]) assert.equal(liveReplyDelta(ticket,{...frame,...override}),null);
+});

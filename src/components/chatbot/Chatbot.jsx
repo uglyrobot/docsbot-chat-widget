@@ -1,6 +1,6 @@
 import { HelpdeskControls, HelpdeskUploadButton, useHelpdeskFiles } from './HelpdeskControls';
 import { startHelpdeskRealtime } from '../../utils/helpdeskRealtime.mjs';
-import { isNativeConversationId, helpdeskFetch, helpdeskStorageKey, readHelpdeskSession, isLiveHelpdesk, publicHelpdeskMessages, publicHelpdeskAttachments, safeHelpdeskFilename } from '../../utils/helpdeskSession.mjs';
+import { liveReplyDelta, isNativeConversationId, helpdeskFetch, helpdeskStorageKey, readHelpdeskSession, isLiveHelpdesk, publicHelpdeskMessages, publicHelpdeskAttachments, safeHelpdeskFilename } from '../../utils/helpdeskSession.mjs';
 import { decodeAnswerDelta } from '../../utils/answerDelta.mjs';
 import { preloadOpenUIRenderer } from '../generativeUi/OpenUIResponse';
 import { observeMessageViewport } from '../../utils/observeMessageViewport.mjs';
@@ -1740,8 +1740,19 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 			refresh: options => refreshHelpdesk(session, options),
 			onError: () => { if (isCurrent()) setHelpdeskError(true); },
 			onTyping: liveChat ? setTypingStaff : undefined,
-			getGrant: async ({ signal, typing }) => {
-				const response = await helpdeskFetch(`${helpdeskUrl(session)}/realtime${typing ? '?typing=1' : ''}`, {
+			onDelivery: liveChat ? frame => {
+				const last = helpdeskLatestSnapshotRef.current;
+				if (last?.conversationId !== session.conversationId) return false;
+				const data = liveReplyDelta(last.data.ticket, frame);
+				if (!data) return false;
+				if (!data.unchanged) {
+					helpdeskLatestSnapshotRef.current = { conversationId: session.conversationId, sequence: ++helpdeskSnapshotSequenceRef.current, data };
+					applyHelpdeskState(data, session);
+				}
+				return true;
+			} : undefined,
+			getGrant: async ({ signal, typing, delivery }) => {
+				const response = await helpdeskFetch(`${helpdeskUrl(session)}/realtime${typing ? (delivery ? '?typing=1&delivery=1' : '?typing=1') : ''}`, {
 					method: 'POST', headers: helpdeskHeaders(session), cache: 'no-store', signal
 				});
 				if (!response.ok) throw new Error('Realtime unavailable');
