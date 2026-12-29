@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "Kunne ikke kontakte brukerstøtte. Prøv igjen.",
     "helpdeskTyping": "{name} skriver…",
     "helpdeskTeam": "Kundestøtte",
+    "helpdeskOnline": "Vi er på nett nå",
+    "helpdeskAway": "Vi er ikke tilgjengelige akkurat nå. Legg igjen en melding, så svarer vi her.",
     "helpdeskDetails": "Flere detaljer (valgfritt)",
     "helpdeskReturn": "Les svarene i denne chatten.",
     "helpdeskAttach": "Legg ved filer",

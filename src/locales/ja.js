@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "サポートに接続できませんでした。もう一度お試しください。",
     "helpdeskTyping": "{name}さんが入力中です…",
     "helpdeskTeam": "サポートチーム",
+    "helpdeskOnline": "現在オンラインです",
+    "helpdeskAway": "ただいま不在です。メッセージを残していただければ、こちらで返信します。",
     "helpdeskDetails": "追加情報（任意）",
     "helpdeskReturn": "返信はこのチャットでご確認ください。",
     "helpdeskAttach": "ファイルを添付",

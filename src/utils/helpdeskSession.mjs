@@ -68,6 +68,7 @@ export function liveReplyDelta(ticket, frame) {
   return {
     ticket:{ ...ticket, updatedAt:after, status },
     incremental:true,
-    messages:message ? [{ id:message.id, text:message.text, sender:message.sender, type:'reply', createdAt:after }] : [],
+    messages:message ? [{ id:message.id, text:message.text, sender:message.sender, type:'reply', createdAt:after,
+      ...(typeof message.authorName === 'string' && { authorName:message.authorName }) }] : [],
   };
 }

@@ -153,6 +153,7 @@ test('public reply attachments download with capability and private notes stay h
   });
   await page.route('https://api.docsbot.ai/teams/**/conversations/**/helpdesk', route => route.fulfill({json:{ticket:{mode:'ticket',status:'open',aiPaused:true},messages:[
     {id:'public-1',type:'reply',sender:'agent',text:'',attachments:[{id:'file-1',name:'../report.html',size:23,mime:'text/html'}]},
+    {id:'public-2',type:'reply',sender:'agent',authorName:'Maya',text:'Read https://help.example.org/roles. <b>Thanks</b>'},
     {id:'private-1',type:'note',sender:'agent',text:'Private note',attachments:[{id:'secret-file',name:'private.txt',size:5,mime:'text/plain'}]}
   ]}}));
   await page.route('**/files-harness', route => route.fulfill({contentType:'text/html; charset=utf-8',body:`<html><body><div id="docsbot-widget-embed" style="height:650px"></div><script src="/chat.js"></script><script>window.ready = DocsBotAI.mount({id:'test/files',signature:'bot-signature',options:{isAgent:true}});</script></body></html>`}));
@@ -160,6 +161,11 @@ test('public reply attachments download with capability and private notes stay h
   const root = page.locator('#docsbot-widget-embed');
   const fileButton = root.getByRole('button',{name:'_report.html'});
   await expect(fileButton).toBeVisible();
+  const link = root.getByRole('link',{name:'https://help.example.org/roles',exact:true});
+  await expect(link).toHaveAttribute('href','https://help.example.org/roles');
+  await expect(link).toHaveAttribute('rel','noopener noreferrer');
+  await expect(root.getByText('<b>Thanks</b>')).toBeVisible();
+  await expect(root.getByText('Maya',{exact:true})).toBeVisible();
   await expect(root.getByText('Private note')).toHaveCount(0);
   await expect(root.getByRole('button',{name:'private.txt'})).toHaveCount(0);
   const [download] = await Promise.all([page.waitForEvent('download'),fileButton.click()]);

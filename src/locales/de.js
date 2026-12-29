@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "Der Support konnte nicht erreicht werden. Bitte versuchen Sie es erneut.",
     "helpdeskTyping": "{name} tippt…",
     "helpdeskTeam": "Supportteam",
+    "helpdeskOnline": "Wir sind jetzt online",
+    "helpdeskAway": "Wir sind gerade nicht da. Hinterlassen Sie eine Nachricht, wir antworten hier.",
     "helpdeskDetails": "Weitere Angaben (optional)",
     "helpdeskReturn": "Antworten findest du in diesem Chat.",
     "helpdeskAttach": "Dateien anhängen",

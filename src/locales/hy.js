@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "Չհաջողվեց կապվել աջակցության հետ։ Կրկին փորձեք։",
     "helpdeskTyping": "{name} գրում է…",
     "helpdeskTeam": "Աջակցման թիմ",
+    "helpdeskOnline": "Մենք հիմա առցանց ենք",
+    "helpdeskAway": "Մենք հիմա հասանելի չենք։ Թողեք հաղորդագրություն, և կպատասխանենք այստեղ։",
     "helpdeskDetails": "Լրացուցիչ մանրամասներ (ըստ ցանկության)",
     "helpdeskReturn": "Կարդացեք պատասխաններն այս զրույցում։",
     "helpdeskAttach": "Կցել ֆայլեր",

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { SupportAvatar } from './SupportAvatar';
 import { safeHelpdeskFilename } from '../../utils/helpdeskSession.mjs';
 
 const fileTypes = ['image/png', 'image/jpeg', 'image/webp', 'text/plain', 'application/pdf'];
@@ -181,11 +182,11 @@ export function HelpdeskControls({ typing, ticket, replied, uploads, labels, Ico
 		<div className="docsbot-helpdesk-tools">
 			<details>
 				<summary ref={actions} onKeyDown={closeDisclosure}>
-					<span className="docsbot-helpdesk-notice-icon">
-						{typing ? <svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="currentColor">
+					{typing ? <span className="docsbot-helpdesk-notice-icon docsbot-helpdesk-typing">
+						<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="currentColor">
 							{[4, 9, 14].map(x => <circle key={x} cx={x} cy="9" r="1.6" />)}
-						</svg> : <Icon kind={offline || replied ? 'success' : 'waiting'} />}
-					</span>
+						</svg></span> : replied ? <SupportAvatar /> :
+						<span className="docsbot-helpdesk-notice-icon"><Icon kind={offline ? 'success' : 'waiting'} /></span>}
 					<span className="docsbot-helpdesk-channel" role="status">
 						<span>{typing ? labels.helpdeskTyping.replace('{name}', typing.name || labels.helpdeskTeam) : replied ? labels.helpdeskTeam : offline ? labels.ticketSubmitted : labels.waitingForAgent}</span>
 						{(offline || (delayed && !replied)) && <small>{labels.helpdeskReturn}</small>}

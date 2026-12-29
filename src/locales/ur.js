@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "سپورٹ سے رابطہ نہیں ہو سکا۔ براہ کرم دوبارہ کوشش کریں۔",
     "helpdeskTyping": "{name} ٹائپ کر رہے ہیں…",
     "helpdeskTeam": "سپورٹ ٹیم",
+    "helpdeskOnline": "ہم ابھی آن لائن ہیں",
+    "helpdeskAway": "ہم ابھی دستیاب نہیں ہیں۔ پیغام چھوڑیں، ہم یہیں جواب دیں گے۔",
     "helpdeskDetails": "مزید تفصیلات (اختیاری)",
     "helpdeskReturn": "جوابات اسی چیٹ میں پڑھیں۔",
     "helpdeskAttach": "فائلیں منسلک کریں",

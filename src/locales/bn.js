@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "সাপোর্টে যোগাযোগ করা যায়নি। আবার চেষ্টা করুন।",
     "helpdeskTyping": "{name} টাইপ করছেন…",
     "helpdeskTeam": "সহায়তা দল",
+    "helpdeskOnline": "আমরা এখন অনলাইনে আছি",
+    "helpdeskAway": "আমরা এখন অনলাইনে নেই। একটি বার্তা দিন, আমরা এখানেই উত্তর দেব।",
     "helpdeskDetails": "আরও তথ্য (ঐচ্ছিক)",
     "helpdeskReturn": "এই চ্যাটে উত্তর পড়ুন।",
     "helpdeskAttach": "ফাইল সংযুক্ত করুন",

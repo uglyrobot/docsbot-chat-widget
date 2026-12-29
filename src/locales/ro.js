@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "Nu s-a putut contacta asistența. Încercați din nou.",
     "helpdeskTyping": "{name} scrie…",
     "helpdeskTeam": "Echipa de asistență",
+    "helpdeskOnline": "Suntem online acum",
+    "helpdeskAway": "Momentan nu suntem disponibili. Lăsați un mesaj și vă vom răspunde aici.",
     "helpdeskDetails": "Mai multe detalii (opțional)",
     "helpdeskReturn": "Citiți răspunsurile în acest chat.",
     "helpdeskAttach": "Atașați fișiere",

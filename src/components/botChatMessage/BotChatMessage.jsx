@@ -1,4 +1,5 @@
 import { revealWidgetControl } from '../../utils/revealWidgetControl.mjs';
+import { SupportAvatar } from '../chatbot/SupportAvatar';
 import { helpdeskStorageKey, readHelpdeskSession } from '../../utils/helpdeskSession.mjs';
 import {AssistantResponseFrame,AssistantTextBubble} from '../generativeUi/AssistantResponseFrame';
 import MixedAnswer from '../generativeUi/MixedAnswer';
@@ -335,6 +336,8 @@ export const BotChatMessageContent = ({
 	onSendVoiceUserText,
 	nativeTicket,
 	nativeHandoff,
+	supportMode,
+	onCheckSupport,
 	onNativeEscalate
 }) => {
 	const [rating, setRating] = useState(payload.rating || 0);
@@ -377,6 +380,20 @@ export const BotChatMessageContent = ({
 	const supportControlsRef = useRef(null);
 	const supportDetails = useRef('');
 	const supportIntake = useRef(null);
+	const offersSupport = Boolean(onNativeEscalate) && isAgent && payload.isLast &&
+		payload.type === 'support_escalation' && !supportResolved && !nativeHandoff;
+	useEffect(() => {
+		if (!offersSupport) return;
+		// Keep the form steady once the visitor has started writing.
+		const check = () => { if (!supportDetails.current.trim()) onCheckSupport?.(); };
+		check();
+		const timer = setInterval(check, 30000);
+		return () => clearInterval(timer);
+	}, [offersSupport, onCheckSupport]);
+	useEffect(() => {
+		// The message field makes the offer taller. Keep its action in view.
+		if (offersSupport && supportMode === 'ticket') scrollToBottom(chatContainerRef);
+	}, [offersSupport, supportMode, chatContainerRef]);
 	useEffect(() => {
 		if (payload.type !== 'support_escalation' || !payload.isLast || supportResolved) return;
 		const frame = requestAnimationFrame(() => revealWidgetControl(chatContainerRef?.current, supportControlsRef.current));
@@ -1652,17 +1669,27 @@ export const BotChatMessageContent = ({
 							className={clsx(
 								'docbot-chat-bot-message-rate',
 								'docsbot-helpdesk-actions',
+								onNativeEscalate && 'docsbot-helpdesk-offer',
 								botIcon && 'has-avatar'
 							)}
 							ref={supportControlsRef}
 						>
+							{onNativeEscalate && (
+								<div className="docsbot-helpdesk-offer-team">
+									<SupportAvatar status={supportMode && (supportMode === 'live' ? 'online' : 'away')} />
+									<span>
+										<strong>{labels.helpdeskTeam}</strong>
+										<small role="status">{supportMode === 'live' ? labels.helpdeskOnline : supportMode === 'ticket' ? labels.helpdeskAway : nativeTicket ? labels.helpdeskReturn : ''}</small>
+									</span>
+								</div>
+							)}
 							{nativeTicket && onNativeEscalate && (
 								<label className="docsbot-helpdesk-details">{labels.helpdeskDetails}
-									<input type="text" maxLength={2000} defaultValue={supportDetails.current}
+									<textarea rows={2} maxLength={2000} defaultValue={supportDetails.current}
 										disabled={isSupportLoading} dir="auto"
 										onChange={event => { supportDetails.current = event.target.value; }}
 										onKeyDown={event => {
-											if (event.key === 'Enter' && !event.nativeEvent.isComposing) {
+											if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
 												event.preventDefault();
 												supportControlsRef.current?.querySelector('.docsbot-helpdesk-action-primary')?.click();
 											}
@@ -1708,7 +1735,8 @@ export const BotChatMessageContent = ({
 									<Loader />
 								) : (
 									<span dir="auto">
-										{payload.responses?.yes ||
+										{/* The AI's wording promises a connection, so don't use it when this opens a ticket. */}
+										{(!(onNativeEscalate && nativeTicket) && payload.responses?.yes) ||
 											labels.getSupport}
 									</span>
 								)}

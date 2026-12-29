@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "सहायता टोलीमा सम्पर्क हुन सकेन। कृपया फेरि प्रयास गर्नुहोस्।",
     "helpdeskTyping": "{name} टाइप गर्दै हुनुहुन्छ…",
     "helpdeskTeam": "सहायता टोली",
+    "helpdeskOnline": "हामी अहिले अनलाइन छौं",
+    "helpdeskAway": "हामी अहिले उपलब्ध छैनौं। सन्देश छोड्नुहोस्, हामी यहीँ जवाफ दिनेछौं।",
     "helpdeskDetails": "थप विवरण (ऐच्छिक)",
     "helpdeskReturn": "यही च्याटमा जवाफ पढ्नुहोस्।",
     "helpdeskAttach": "फाइलहरू संलग्न गर्नुहोस्",

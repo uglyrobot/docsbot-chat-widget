@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "Није могуће контактирати подршку. Покушајте поново.",
     "helpdeskTyping": "{name} куца…",
     "helpdeskTeam": "Тим за подршку",
+    "helpdeskOnline": "Сада смо на мрежи",
+    "helpdeskAway": "Тренутно нисмо доступни. Оставите поруку и одговорићемо овде.",
     "helpdeskDetails": "Више детаља (опционо)",
     "helpdeskReturn": "Прочитајте одговоре у овом ћаскању.",
     "helpdeskAttach": "Приложи датотеке",

@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "Podporu se nepodařilo kontaktovat. Zkuste to znovu.",
     "helpdeskTyping": "{name} píše…",
     "helpdeskTeam": "Tým podpory",
+    "helpdeskOnline": "Jsme online",
+    "helpdeskAway": "Právě nejsme k dispozici. Zanechte zprávu a odpovíme vám zde.",
     "helpdeskDetails": "Další podrobnosti (volitelné)",
     "helpdeskReturn": "Odpovědi si přečtěte v tomto chatu.",
     "helpdeskAttach": "Přiložit soubory",

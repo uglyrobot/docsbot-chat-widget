@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "Nepavyko susisiekti su pagalbos tarnyba. Bandykite dar kartą.",
     "helpdeskTyping": "{name} rašo…",
     "helpdeskTeam": "Pagalbos komanda",
+    "helpdeskOnline": "Dabar esame prisijungę",
+    "helpdeskAway": "Šiuo metu nesame pasiekiami. Palikite žinutę ir atsakysime čia.",
     "helpdeskDetails": "Daugiau informacijos (nebūtina)",
     "helpdeskReturn": "Atsakymus skaitykite šiame pokalbyje.",
     "helpdeskAttach": "Pridėti failų",

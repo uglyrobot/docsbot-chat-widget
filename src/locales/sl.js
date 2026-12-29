@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "Podpore ni bilo mogoče doseči. Poskusite znova.",
     "helpdeskTyping": "{name} piše…",
     "helpdeskTeam": "Ekipa za podporo",
+    "helpdeskOnline": "Zdaj smo na spletu",
+    "helpdeskAway": "Trenutno nismo na voljo. Pustite sporočilo in odgovorili bomo tukaj.",
     "helpdeskDetails": "Več podrobnosti (izbirno)",
     "helpdeskReturn": "Odgovore preberite v tem klepetu.",
     "helpdeskAttach": "Priloži datoteke",

@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "De klantenservice is niet bereikbaar. Probeer het opnieuw.",
     "helpdeskTyping": "{name} typt…",
     "helpdeskTeam": "Supportteam",
+    "helpdeskOnline": "We zijn nu online",
+    "helpdeskAway": "We zijn er nu niet. Laat een bericht achter, dan antwoorden we hier.",
     "helpdeskDetails": "Meer informatie (optioneel)",
     "helpdeskReturn": "Lees de antwoorden in deze chat.",
     "helpdeskAttach": "Bestanden bijvoegen",

@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "Det gick inte att nå supporten. Försök igen.",
     "helpdeskTyping": "{name} skriver…",
     "helpdeskTeam": "Supportteamet",
+    "helpdeskOnline": "Vi är online nu",
+    "helpdeskAway": "Vi är inte på plats just nu. Lämna ett meddelande så svarar vi här.",
     "helpdeskDetails": "Mer information (valfritt)",
     "helpdeskReturn": "Läs svaren i den här chatten.",
     "helpdeskAttach": "Bifoga filer",

@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "ارتباط با پشتیبانی برقرار نشد. دوباره تلاش کنید.",
     "helpdeskTyping": "{name} در حال تایپ است…",
     "helpdeskTeam": "تیم پشتیبانی",
+    "helpdeskOnline": "اکنون آنلاین هستیم",
+    "helpdeskAway": "اکنون در دسترس نیستیم. پیام بگذارید تا همین‌جا پاسخ دهیم.",
     "helpdeskDetails": "جزئیات بیشتر (اختیاری)",
     "helpdeskReturn": "پاسخ‌ها را در این گفت‌وگو بخوانید.",
     "helpdeskAttach": "پیوست فایل",

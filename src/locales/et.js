@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "Kasutajatoega ei õnnestunud ühendust saada. Proovige uuesti.",
     "helpdeskTyping": "{name} kirjutab…",
     "helpdeskTeam": "Kasutajatugi",
+    "helpdeskOnline": "Oleme praegu võrgus",
+    "helpdeskAway": "Me pole praegu kohal. Jätke sõnum ja vastame siin.",
     "helpdeskDetails": "Lisateave (valikuline)",
     "helpdeskReturn": "Loe vastuseid siit vestlusest.",
     "helpdeskAttach": "Lisa faile",

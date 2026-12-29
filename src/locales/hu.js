@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "Nem sikerült elérni az ügyfélszolgálatot. Próbálja újra.",
     "helpdeskTyping": "{name} gépel…",
     "helpdeskTeam": "Ügyfélszolgálat",
+    "helpdeskOnline": "Most elérhetők vagyunk",
+    "helpdeskAway": "Jelenleg nem vagyunk elérhetők. Hagyjon üzenetet, és itt válaszolunk.",
     "helpdeskDetails": "További részletek (nem kötelező)",
     "helpdeskReturn": "A válaszokat itt olvashatja.",
     "helpdeskAttach": "Fájlok csatolása",

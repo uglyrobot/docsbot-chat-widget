@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "მხარდაჭერასთან დაკავშირება ვერ მოხერხდა. სცადეთ ხელახლა.",
     "helpdeskTyping": "{name} წერს…",
     "helpdeskTeam": "მხარდაჭერის გუნდი",
+    "helpdeskOnline": "ახლა ონლაინ ვართ",
+    "helpdeskAway": "ახლა ხელმისაწვდომი არ ვართ. დატოვეთ შეტყობინება და აქ გიპასუხებთ.",
     "helpdeskDetails": "დამატებითი ინფორმაცია (არასავალდებულო)",
     "helpdeskReturn": "პასუხები წაიკითხეთ ამ ჩატში.",
     "helpdeskAttach": "ფაილების მიმაგრება",

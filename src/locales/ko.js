@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "지원팀에 연결할 수 없습니다. 다시 시도해 주세요.",
     "helpdeskTyping": "{name}님이 입력 중입니다…",
     "helpdeskTeam": "지원팀",
+    "helpdeskOnline": "지금 온라인 상태입니다",
+    "helpdeskAway": "지금은 부재중입니다. 메시지를 남겨 주시면 여기에서 답변드리겠습니다.",
     "helpdeskDetails": "추가 정보(선택 사항)",
     "helpdeskReturn": "이 채팅에서 답변을 확인하세요.",
     "helpdeskAttach": "파일 첨부",

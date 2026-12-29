@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "Tukeen ei saatu yhteyttä. Yritä uudelleen.",
     "helpdeskTyping": "{name} kirjoittaa…",
     "helpdeskTeam": "Tukitiimi",
+    "helpdeskOnline": "Olemme nyt paikalla",
+    "helpdeskAway": "Emme ole juuri nyt paikalla. Jätä viesti, niin vastaamme täällä.",
     "helpdeskDetails": "Lisätiedot (valinnainen)",
     "helpdeskReturn": "Lue vastaukset tästä keskustelusta.",
     "helpdeskAttach": "Liitä tiedostoja",

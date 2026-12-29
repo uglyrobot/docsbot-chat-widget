@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "Nie udało się połączyć z pomocą techniczną. Spróbuj ponownie.",
     "helpdeskTyping": "{name} pisze…",
     "helpdeskTeam": "Zespół pomocy",
+    "helpdeskOnline": "Jesteśmy teraz online",
+    "helpdeskAway": "Obecnie nas nie ma. Zostaw wiadomość, a odpowiemy tutaj.",
     "helpdeskDetails": "Więcej informacji (opcjonalnie)",
     "helpdeskReturn": "Odpowiedzi przeczytasz na tym czacie.",
     "helpdeskAttach": "Załącz pliki",

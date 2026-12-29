@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "تعذر الاتصال بالدعم. يرجى المحاولة مرة أخرى.",
     "helpdeskTyping": "{name} يكتب الآن…",
     "helpdeskTeam": "فريق الدعم",
+    "helpdeskOnline": "نحن متصلون الآن",
+    "helpdeskAway": "نحن غير متاحين الآن. اترك رسالة وسنرد عليك هنا.",
     "helpdeskDetails": "تفاصيل إضافية (اختياري)",
     "helpdeskReturn": "اقرأ الردود في هذه المحادثة.",
     "helpdeskAttach": "إرفاق ملفات",

@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "Không thể liên hệ bộ phận hỗ trợ. Vui lòng thử lại.",
     "helpdeskTyping": "{name} đang nhập…",
     "helpdeskTeam": "Đội ngũ hỗ trợ",
+    "helpdeskOnline": "Chúng tôi đang trực tuyến",
+    "helpdeskAway": "Hiện chúng tôi không có mặt. Hãy để lại tin nhắn, chúng tôi sẽ trả lời tại đây.",
     "helpdeskDetails": "Thông tin thêm (không bắt buộc)",
     "helpdeskReturn": "Đọc câu trả lời trong cuộc trò chuyện này.",
     "helpdeskAttach": "Đính kèm tệp",

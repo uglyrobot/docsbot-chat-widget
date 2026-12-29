@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "Destek ekibine ulaşılamadı. Lütfen tekrar deneyin.",
     "helpdeskTyping": "{name} yazıyor…",
     "helpdeskTeam": "Destek ekibi",
+    "helpdeskOnline": "Şu anda çevrimiçiyiz",
+    "helpdeskAway": "Şu anda müsait değiliz. Mesaj bırakın, buradan yanıtlayalım.",
     "helpdeskDetails": "Ek bilgiler (isteğe bağlı)",
     "helpdeskReturn": "Yanıtları bu sohbette okuyun.",
     "helpdeskAttach": "Dosya ekle",

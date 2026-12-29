@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "Nije moguće kontaktirati podršku. Pokušajte ponovno.",
     "helpdeskTyping": "{name} piše…",
     "helpdeskTeam": "Tim za podršku",
+    "helpdeskOnline": "Sada smo na mreži",
+    "helpdeskAway": "Trenutačno nismo dostupni. Ostavite poruku i odgovorit ćemo ovdje.",
     "helpdeskDetails": "Više pojedinosti (neobavezno)",
     "helpdeskReturn": "Pročitajte odgovore u ovom razgovoru.",
     "helpdeskAttach": "Priloži datoteke",

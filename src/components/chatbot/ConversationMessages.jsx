@@ -5,6 +5,8 @@ import { Options } from '../options/Options';
 import { UserChatMessage } from '../userChatMessage/UserChatMessage';
 import { useChatbot } from '../chatbotContext/ChatbotContext';
 import { getVisibleMessageKeys } from '../../utils/chatbotMessageState.mjs';
+import { SupportAvatar } from './SupportAvatar';
+import { linkParts } from '../../utils/helpdeskLinks.mjs';
 
 const UserMessage = memo(UserChatMessage);
 
@@ -63,14 +65,19 @@ const BotMessage = memo(function BotMessage({
 	helpdeskLabels,
 	...props
 }) {
-	// Human replies are plain text. Don't run bot markdown, ratings or UI actions.
+	// Human replies are plain text with web links. Don't run bot markdown, ratings or UI actions.
 	if (message.type === 'helpdesk_reply') return (
-		<div ref={props.messageBoxRef} className="docsbot-helpdesk-reply">
-			<strong>{helpdeskLabels.helpdeskTeam}</strong>
-			{message.message && <div dir="auto">{message.message}</div>}
+		<div ref={props.messageBoxRef} className="docsbot-helpdesk-row">
+			<SupportAvatar name={message.authorName} />
+			<div className="docsbot-helpdesk-reply">
+			<strong dir="auto">{message.authorName || helpdeskLabels.helpdeskTeam}</strong>
+			{message.message && <div dir="auto">{linkParts(message.message).map(({ text, href }, index) => href
+				? <a key={index} href={href} target="_blank" rel="noopener noreferrer">{text}</a>
+				: <Fragment key={index}>{text}</Fragment>)}</div>}
 			{AttachmentList && message.helpdeskAttachments?.length > 0 && (
 				<AttachmentList files={message.helpdeskAttachments} conversationId={conversationId} onDownload={onHelpdeskDownload} labels={helpdeskLabels} />
 			)}
+			</div>
 		</div>
 	);
 	const Content =

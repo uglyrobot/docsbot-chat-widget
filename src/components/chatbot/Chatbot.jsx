@@ -344,8 +344,10 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	const chatInputLabelId = useId();
 	const mediaMatch = window.matchMedia('(min-width: 480px)');
 	const messagesRefs = useRef({});
+	const followSupportReplyRef = useRef(null);
 	const [isFetching, setIsFetching] = useState(false);
 	const [helpdeskTicket, setHelpdeskTicket] = useState(null);
+	const [supportMode, setSupportMode] = useState(null);
 	const [helpdeskSession, setHelpdeskSession] = useState(null);
 	const [helpdeskError, setHelpdeskError] = useState(false);
 	const [helpdeskAgentReplied, setHelpdeskAgentReplied] = useState(false);
@@ -1596,10 +1598,14 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		if (isLiveHelpdesk(data.ticket) || data.ticket?.movedToEmail) interruptHelpdeskTurn();
 		const replies = publicHelpdeskMessages(data.messages);
 		setHelpdeskAgentReplied(previous => replies.length > 0 || (data.incremental === true && previous));
+		const viewport = ref.current;
+		const following = Boolean(viewport) && viewport.scrollTop + viewport.offsetHeight >=
+			viewport.scrollHeight - bottomScrollSpacerHeight - 24;
 		for (const message of replies) {
 			const id = `helpdesk_${message.id}`;
 			if (stateMessagesRef.current?.[id]) continue;
-			dispatch({ type: 'add_message', payload: { id, variant: 'chatbot', type: 'helpdesk_reply', conversationId: session.conversationId, message: message.text && message.authorName ? `${message.authorName}: ${message.text}` : message.text, helpdeskAttachments: publicHelpdeskAttachments(message), timestamp: Date.parse(message.createdAt) || Date.now(), loading: false } });
+			if (following) followSupportReplyRef.current = id;
+			dispatch({ type: 'add_message', payload: { id, variant: 'chatbot', type: 'helpdesk_reply', conversationId: session.conversationId, authorName: message.authorName, message: message.text, helpdeskAttachments: publicHelpdeskAttachments(message), timestamp: Date.parse(message.createdAt) || Date.now(), loading: false } });
 		}
 	};
 	const uploadHelpdeskAttachment = async (file, signal) => {
@@ -1683,15 +1689,26 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		setHelpdeskError(false);
 		return data;
 	};
+	// A live bot takes tickets while no one is available. Ask when the visitor is
+	// offered a person. If this fails, the server still decides on submission.
+	const checkSupportAvailability = async () => {
+		if (!helpdeskEnabled || helpdesk.mode !== 'live') return;
+		let mode = null;
+		try {
+			const response = await helpdeskFetch(`${apiBaseUrl}/teams/${teamId}/bots/${botId}/helpdesk/availability`, { headers: helpdeskHeaders(), cache: 'no-store' });
+			if (response.ok) mode = (await response.json()).mode;
+		} catch { /* unknown */ }
+		setSupportMode(['live', 'ticket'].includes(mode) ? mode : null);
+	};
 	const startNativeHelpdesk = async ({ details, clientMessageId, fromError = false } = {}) => {
 		const session = getHelpdeskSession();
 		if (!session) throw new Error('Helpdesk session unavailable');
-		const openingText = fromError ? details?.trim() : helpdesk.mode === 'ticket' && details?.trim()
+		const openingText = fromError ? details?.trim() : details?.trim()
 			? await protectTextForRequest(details.trim()) : '';
 		const response = await helpdeskFetch(helpdeskUrl(session), {
 			method: 'POST',
 			headers: helpdeskHeaders(session),
-			body: JSON.stringify({ mode: helpdesk.mode, ...(openingText && { details: openingText, clientMessageId }) })
+			body: JSON.stringify({ mode: supportMode === 'ticket' ? 'ticket' : helpdesk.mode, ...(openingText && { details: openingText, clientMessageId }) })
 		});
 		checkHelpdeskResponse(response);
 		const data = await response.json();
@@ -1700,7 +1717,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		helpdeskLatestSnapshotRef.current = { conversationId: session.conversationId, sequence: ++helpdeskSnapshotSequenceRef.current, data };
 		applyHelpdeskState(data, session);
 		setHelpdeskError(false);
-		if (!fromError && helpdesk.mode === 'ticket' && details?.trim() && clientMessageId) {
+		if (!fromError && details?.trim() && clientMessageId) {
 			dispatch({ type: 'add_message', payload: {
 				id: clientMessageId, variant: 'user', message: details.trim(), timestamp: Date.now(), loading: false
 			} });
@@ -3646,6 +3663,29 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	}, [bottomScrollSpacerHeight, state.messages]);
 
 	useLayoutEffect(() => {
+		// Bring a support reply into view for a customer already reading the
+		// latest message. Never move someone who has scrolled up.
+		const id = followSupportReplyRef.current;
+		if (!id || !state.messages?.[id]) return;
+		followSupportReplyRef.current = null;
+		let frames = 0;
+		let frameId = null;
+		const follow = () => {
+			const container = ref.current;
+			const message = messagesRefs.current[id]?.current;
+			if (!container) return;
+			const latest = container.scrollHeight - bottomScrollSpacerHeight - container.clientHeight;
+			const top = message ? container.scrollTop + message.getBoundingClientRect().top -
+				container.getBoundingClientRect().top - 16 : latest;
+			container.scrollTop = Math.max(0, Math.min(latest, top));
+			// The status card can resize the viewport just after a reply appears.
+			if (++frames < 4) frameId = window.requestAnimationFrame(follow);
+		};
+		follow();
+		return () => frameId !== null && window.cancelAnimationFrame(frameId);
+	}, [state.messages]);
+
+	useLayoutEffect(() => {
 		if (!anchoredTopScrollMessageId) return;
 
 		const topScrollGap = 16;
@@ -3756,6 +3796,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	const chatRegionLabel = botName || labels.floatingButton;
 	const messageFetchAnswer = useMessageAction(fetchAnswer);
 	const messageNativeEscalate = useMessageAction(startNativeHelpdesk);
+	const messageSupportCheck = useMessageAction(checkSupportAvailability);
 	const messageAttachmentDownload = useMessageAction(downloadHelpdeskAttachment);
 	const messageSendGeneratedUi = useMessageAction(sendGeneratedUiMessage);
 	const messageLeadSubmit = useMessageAction(handleLeadCollectSubmit);
@@ -4019,7 +4060,9 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 									getStoredConversationId={getStoredConversationId}
 									chatContainerRef={ref}
 									fetchAnswer={messageFetchAnswer}
-									nativeTicket={helpdesk?.mode === 'ticket'}
+									nativeTicket={helpdesk?.mode === 'ticket' || supportMode === 'ticket'}
+									supportMode={helpdesk?.mode === 'live' ? supportMode : null}
+									onCheckSupport={messageSupportCheck}
 									nativeHandoff={liveSupport || movedToEmail}
 									onNativeEscalate={helpdeskEnabled && getHelpdeskSession() ? messageNativeEscalate : null}
 									onHelpdeskDownload={messageAttachmentDownload}

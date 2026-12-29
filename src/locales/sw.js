@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "Imeshindikana kuwasiliana na usaidizi. Tafadhali jaribu tena.",
     "helpdeskTyping": "{name} anaandika…",
     "helpdeskTeam": "Timu ya usaidizi",
+    "helpdeskOnline": "Tuko mtandaoni sasa",
+    "helpdeskAway": "Hatupatikani kwa sasa. Acha ujumbe na tutajibu hapa.",
     "helpdeskDetails": "Maelezo zaidi (si lazima)",
     "helpdeskReturn": "Soma majibu kwenye gumzo hili.",
     "helpdeskAttach": "Ambatisha faili",

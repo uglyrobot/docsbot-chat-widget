@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "ไม่สามารถติดต่อฝ่ายสนับสนุนได้ โปรดลองอีกครั้ง",
     "helpdeskTyping": "{name} กำลังพิมพ์…",
     "helpdeskTeam": "ทีมสนับสนุน",
+    "helpdeskOnline": "เราออนไลน์อยู่",
+    "helpdeskAway": "ขณะนี้เราไม่อยู่ ฝากข้อความไว้แล้วเราจะตอบที่นี่",
     "helpdeskDetails": "รายละเอียดเพิ่มเติม (ไม่บังคับ)",
     "helpdeskReturn": "อ่านคำตอบในแชทนี้",
     "helpdeskAttach": "แนบไฟล์",

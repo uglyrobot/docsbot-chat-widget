@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "Neizdevās sazināties ar atbalsta dienestu. Mēģiniet vēlreiz.",
     "helpdeskTyping": "{name} raksta…",
     "helpdeskTeam": "Atbalsta komanda",
+    "helpdeskOnline": "Mēs esam tiešsaistē",
+    "helpdeskAway": "Pašlaik neesam pieejami. Atstājiet ziņu, un mēs atbildēsim šeit.",
     "helpdeskDetails": "Papildu informācija (neobligāti)",
     "helpdeskReturn": "Lasiet atbildes šajā tērzēšanā.",
     "helpdeskAttach": "Pievienot failus",

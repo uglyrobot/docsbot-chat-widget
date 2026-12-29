@@ -7,6 +7,8 @@ export const defaultLabels = {
   helpdeskError: "Could not reach support. Please try again.",
   helpdeskTyping: "{name} is typing…",
   helpdeskTeam: "Support team",
+  helpdeskOnline: "We’re online now",
+  helpdeskAway: "We’re away right now. Leave a message and we’ll reply here.",
   helpdeskDetails: "More details (optional)",
   helpdeskReturn: "Read replies in this chat.",
   helpdeskAttach: "Attach files",

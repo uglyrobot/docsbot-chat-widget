@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "Tidak dapat menghubungi sokongan. Sila cuba lagi.",
     "helpdeskTyping": "{name} sedang menaip…",
     "helpdeskTeam": "Pasukan sokongan",
+    "helpdeskOnline": "Kami dalam talian sekarang",
+    "helpdeskAway": "Kami tiada buat masa ini. Tinggalkan mesej dan kami akan membalas di sini.",
     "helpdeskDetails": "Maklumat lanjut (pilihan)",
     "helpdeskReturn": "Baca balasan dalam sembang ini.",
     "helpdeskAttach": "Lampirkan fail",

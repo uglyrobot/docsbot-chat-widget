@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "Tidak dapat menghubungi dukungan. Silakan coba lagi.",
     "helpdeskTyping": "{name} sedang mengetik…",
     "helpdeskTeam": "Tim dukungan",
+    "helpdeskOnline": "Kami sedang online",
+    "helpdeskAway": "Kami sedang tidak tersedia. Tinggalkan pesan dan kami akan membalas di sini.",
     "helpdeskDetails": "Detail tambahan (opsional)",
     "helpdeskReturn": "Baca balasan di obrolan ini.",
     "helpdeskAttach": "Lampirkan file",

@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "Ekki tókst að ná sambandi við þjónustudeild. Reyndu aftur.",
     "helpdeskTyping": "{name} skrifar…",
     "helpdeskTeam": "Þjónustuteymi",
+    "helpdeskOnline": "Við erum á netinu núna",
+    "helpdeskAway": "Við erum ekki við í augnablikinu. Skildu eftir skilaboð og við svörum hér.",
     "helpdeskDetails": "Nánari upplýsingar (valfrjálst)",
     "helpdeskReturn": "Lestu svörin hér í spjallinu.",
     "helpdeskAttach": "Hengja skrár við",

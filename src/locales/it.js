@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "Impossibile contattare l’assistenza. Riprova.",
     "helpdeskTyping": "{name} sta scrivendo…",
     "helpdeskTeam": "Team di assistenza",
+    "helpdeskOnline": "Siamo online",
+    "helpdeskAway": "Al momento non siamo disponibili. Lascia un messaggio e ti risponderemo qui.",
     "helpdeskDetails": "Altri dettagli (facoltativo)",
     "helpdeskReturn": "Leggi le risposte in questa chat.",
     "helpdeskAttach": "Allega file",

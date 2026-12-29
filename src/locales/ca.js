@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "No s’ha pogut contactar amb suport. Torna-ho a provar.",
     "helpdeskTyping": "{name} està escrivint…",
     "helpdeskTeam": "Equip de suport",
+    "helpdeskOnline": "Ara estem en línia",
+    "helpdeskAway": "Ara no estem disponibles. Deixeu un missatge i us respondrem aquí.",
     "helpdeskDetails": "Més detalls (opcional)",
     "helpdeskReturn": "Llegeix les respostes en aquest xat.",
     "helpdeskAttach": "Adjunta fitxers",

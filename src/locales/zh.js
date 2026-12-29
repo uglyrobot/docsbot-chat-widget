@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "无法联系支持团队，请重试。",
     "helpdeskTyping": "{name}正在输入…",
     "helpdeskTeam": "支持团队",
+    "helpdeskOnline": "我们现在在线",
+    "helpdeskAway": "我们现在不在线。请留言，我们会在此回复。",
     "helpdeskDetails": "补充说明（可选）",
     "helpdeskReturn": "请在此聊天中查看回复。",
     "helpdeskAttach": "添加附件",

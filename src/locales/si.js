@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "සහාය කණ්ඩායම සම්බන්ධ කරගත නොහැකි විය. නැවත උත්සාහ කරන්න.",
     "helpdeskTyping": "{name} ටයිප් කරමින් සිටී…",
     "helpdeskTeam": "සහාය කණ්ඩායම",
+    "helpdeskOnline": "අපි දැන් සබැඳිව සිටිමු",
+    "helpdeskAway": "අපි දැන් නොමැත. පණිවිඩයක් තබන්න, අපි මෙහි පිළිතුරු දෙන්නෙමු.",
     "helpdeskDetails": "වැඩි විස්තර (විකල්ප)",
     "helpdeskReturn": "මෙම කතාබහ තුළ පිළිතුරු කියවන්න.",
     "helpdeskAttach": "ගොනු අමුණන්න",

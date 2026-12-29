@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "Kon nie ondersteuning bereik nie. Probeer asseblief weer.",
     "helpdeskTyping": "{name} tik…",
     "helpdeskTeam": "Ondersteuningspan",
+    "helpdeskOnline": "Ons is nou aanlyn",
+    "helpdeskAway": "Ons is nou weg. Los ’n boodskap en ons antwoord hier.",
     "helpdeskDetails": "Meer besonderhede (opsioneel)",
     "helpdeskReturn": "Lees antwoorde in hierdie klets.",
     "helpdeskAttach": "Heg lêers aan",

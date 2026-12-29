@@ -8,6 +8,8 @@ export default {
     "helpdeskError": "Не удалось связаться с поддержкой. Попробуйте ещё раз.",
     "helpdeskTyping": "{name} печатает…",
     "helpdeskTeam": "Служба поддержки",
+    "helpdeskOnline": "Мы сейчас онлайн",
+    "helpdeskAway": "Сейчас нас нет на месте. Оставьте сообщение, и мы ответим здесь.",
     "helpdeskDetails": "Дополнительные сведения (необязательно)",
     "helpdeskReturn": "Читайте ответы в этом чате.",
     "helpdeskAttach": "Прикрепить файлы",
