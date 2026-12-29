@@ -44,6 +44,11 @@ export function publicHelpdeskAttachments(message) {
     typeof file.name === 'string' && file.name.trim().length > 0
   ).map(({id, name, size, mime}) => ({id, name, size, mime}));
 }
+// Replies carry a photo id, never an address. Only DocsBot can serve the image.
+export function staffPhotoUrl(id, localDev = false) {
+  return typeof id === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id)
+    ? `${localDev ? 'http://localhost:3000' : 'https://docsbot.ai'}/api/avatars/${id}` : undefined;
+}
 export function safeHelpdeskFilename(name) {
   const cleaned = String(name || '').replace(/[\\/\u0000-\u001f\u007f]/g, '_').trim().replace(/^\.+/, '');
   return cleaned && cleaned !== '.' && cleaned !== '..' ? cleaned : 'download';
@@ -69,6 +74,7 @@ export function liveReplyDelta(ticket, frame) {
     ticket:{ ...ticket, updatedAt:after, status },
     incremental:true,
     messages:message ? [{ id:message.id, text:message.text, sender:message.sender, type:'reply', createdAt:after,
-      ...(typeof message.authorName === 'string' && { authorName:message.authorName }) }] : [],
+      ...(typeof message.authorName === 'string' && { authorName:message.authorName }),
+      ...(typeof message.authorAvatar === 'string' && { authorAvatar:message.authorAvatar }) }] : [],
   };
 }

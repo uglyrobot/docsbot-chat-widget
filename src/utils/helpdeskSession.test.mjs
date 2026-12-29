@@ -71,14 +71,22 @@ test('legacy customer identifiers are not mistaken for lost capabilities', () =>
 test('direct delivery requires consecutive public revisions, ignores duplicates and excludes staff fields', async () => {
   const { liveReplyDelta } = await import('./helpdeskSession.mjs');
   const ticket = {conversationId:'c',mode:'live',aiPaused:true,status:'pending',updatedAt:'2026-01-01T01:01:00.123456+00:00'};
-  const message = {id:'agent_'+'c'.repeat(64),sender:'agent',text:'My reply',type:'reply',authorId:'internal',authorName:'Maya'};
+  const message = {id:'agent_'+'c'.repeat(64),sender:'agent',text:'My reply',type:'reply',authorId:'internal',authorName:'Maya',authorAvatar:'08c14a6c-c6b8-45ca-b546-a5ba819bb182'};
   const frame = {v:1,type:'delivery',audience:'public',conversationId:'c',before:'2026-01-01T01:01:00.123456Z',
     after:'2026-01-01T01:01:00.123457Z',status:'open',message};
   const result = liveReplyDelta(ticket,frame);
   assert.equal(result.messages[0].text,message.text);
   assert.equal(result.messages[0].authorId,undefined);
   assert.equal(result.messages[0].authorName,'Maya');
+  assert.equal(result.messages[0].authorAvatar,message.authorAvatar);
   assert.deepEqual(liveReplyDelta(result.ticket,frame),{unchanged:true});
   for (const override of [{audience:'operator'}, {conversationId:'d'}, {before:'2026-01-01T01:01:00.123455Z'},
     {message:{...message,type:'note'}}, {status:'resolved'}]) assert.equal(liveReplyDelta(ticket,{...frame,...override}),null);
+});
+
+test('staff photos only ever load from DocsBot', async () => {
+  const { staffPhotoUrl } = await import('./helpdeskSession.mjs');
+  const id = '08c14a6c-c6b8-45ca-b546-a5ba819bb182';
+  assert.equal(staffPhotoUrl(id), `https://docsbot.ai/api/avatars/${id}`);
+  for (const value of [undefined, null, '', 'https://tracker.example/a.png', `../${id}`, `${id}?x`]) assert.equal(staffPhotoUrl(value), undefined);
 });

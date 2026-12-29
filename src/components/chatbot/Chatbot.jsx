@@ -1,6 +1,6 @@
 import { HelpdeskControls, HelpdeskUploadButton, useHelpdeskFiles } from './HelpdeskControls';
 import { startHelpdeskRealtime } from '../../utils/helpdeskRealtime.mjs';
-import { liveReplyDelta, isNativeConversationId, helpdeskFetch, helpdeskStorageKey, readHelpdeskSession, isLiveHelpdesk, publicHelpdeskMessages, publicHelpdeskAttachments, safeHelpdeskFilename } from '../../utils/helpdeskSession.mjs';
+import { liveReplyDelta, isNativeConversationId, helpdeskFetch, helpdeskStorageKey, readHelpdeskSession, isLiveHelpdesk, staffPhotoUrl, publicHelpdeskMessages, publicHelpdeskAttachments, safeHelpdeskFilename } from '../../utils/helpdeskSession.mjs';
 import { decodeAnswerDelta } from '../../utils/answerDelta.mjs';
 import { preloadOpenUIRenderer } from '../generativeUi/OpenUIResponse';
 import { observeMessageViewport } from '../../utils/observeMessageViewport.mjs';
@@ -1605,7 +1605,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 			const id = `helpdesk_${message.id}`;
 			if (stateMessagesRef.current?.[id]) continue;
 			if (following) followSupportReplyRef.current = id;
-			dispatch({ type: 'add_message', payload: { id, variant: 'chatbot', type: 'helpdesk_reply', conversationId: session.conversationId, authorName: message.authorName, message: message.text, helpdeskAttachments: publicHelpdeskAttachments(message), timestamp: Date.parse(message.createdAt) || Date.now(), loading: false } });
+			dispatch({ type: 'add_message', payload: { id, variant: 'chatbot', type: 'helpdesk_reply', conversationId: session.conversationId, authorName: message.authorName, authorPhoto: staffPhotoUrl(message.authorAvatar, localDev), message: message.text, helpdeskAttachments: publicHelpdeskAttachments(message), timestamp: Date.parse(message.createdAt) || Date.now(), loading: false } });
 		}
 	};
 	const uploadHelpdeskAttachment = async (file, signal) => {

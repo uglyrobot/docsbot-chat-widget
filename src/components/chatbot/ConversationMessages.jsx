@@ -68,7 +68,7 @@ const BotMessage = memo(function BotMessage({
 	// Human replies are plain text with web links. Don't run bot markdown, ratings or UI actions.
 	if (message.type === 'helpdesk_reply') return (
 		<div ref={props.messageBoxRef} className="docsbot-helpdesk-row">
-			<SupportAvatar name={message.authorName} />
+			<SupportAvatar name={message.authorName} photo={message.authorPhoto} />
 			<div className="docsbot-helpdesk-reply">
 			<strong dir="auto">{message.authorName || helpdeskLabels.helpdeskTeam}</strong>
 			{message.message && <div dir="auto">{linkParts(message.message).map(({ text, href }, index) => href

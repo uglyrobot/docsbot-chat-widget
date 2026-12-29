@@ -91,3 +91,17 @@ test('a new support reply scrolls into view unless the customer has scrolled up'
   await add('four'); await page.waitForTimeout(300);
   await expect(root.getByText('Reply four')).not.toBeInViewport();
 });
+
+test('a staff photo falls back to an initial when it cannot load', async ({page}) => {
+  const seen = '08c14a6c-c6b8-45ca-b546-a5ba819bb182', gone = '18c14a6c-c6b8-45ca-b546-a5ba819bb182';
+  await page.route('https://docsbot.ai/api/avatars/**', route => route.request().url().endsWith(seen)
+    ? route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>'}) : route.fulfill({status:404}));
+  const reply = (id, authorName, authorAvatar) => ({id,type:'reply',sender:'agent',authorName,authorAvatar,text:`From ${authorName}`,createdAt:new Date().toISOString()});
+  const { root } = await offer(page, {availability:'live', messages:[reply('1','Maya',seen), reply('2','Omar',gone), reply('3','Priya')]});
+  await root.getByRole('button',{name:'Contact support'}).click();
+  const avatars = root.locator('.docsbot-helpdesk-row .docsbot-helpdesk-avatar');
+  await expect(avatars.nth(0).locator('img')).toBeVisible();
+  await expect(avatars.nth(1)).toHaveText('O');
+  await expect(avatars.nth(2)).toHaveText('P');
+  await expect(avatars.locator('img')).toHaveCount(1);
+});
