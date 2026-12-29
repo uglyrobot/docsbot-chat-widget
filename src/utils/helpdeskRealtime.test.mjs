@@ -24,11 +24,11 @@ test('ready and invalidations coalesce without losing an update during a snapsho
   release(); await flush(); assert.equal(calls,2);
   await f.timer.advance(1000); assert.equal(calls,2, 'healthy idle socket does not poll'); f.stop();
 });
-test('disconnect recovers using a fresh grant and snapshot; visibility refreshes', async () => {
+test('disconnect recovers using a fresh grant and snapshot; a returning tab only checks the connection', async () => {
   const f=setup(); await flush(); f.sockets[0].message({v:1,type:'ready'}); await flush();
   const before=f.requests.length; f.sockets[0].fail(); await f.timer.advance(10); assert.equal(f.grants(),2); assert.equal(f.sockets.length,2);
   f.sockets[1].message({v:1,type:'ready'}); await flush(); assert.ok(f.requests.length>before);
-  const after=f.requests.length; f.doc.hidden=false; f.listeners.get('visibilitychange')(); await flush(); assert.equal(f.requests.length,after+1);
+  const after=f.requests.length; f.doc.hidden=false; f.listeners.get('visibilitychange')(); await flush(); assert.equal(f.requests.length,after); assert.equal(f.sockets[1].lastSent,'ping'); f.sockets[1].pong();
   f.stop(); assert.equal(f.listeners.size,0); assert.equal(f.sockets[1].closed,true); const count=f.requests.length; await f.timer.advance(1000); assert.equal(f.requests.length,count);
 });
 test('disabled gateway uses adaptive snapshots without repeated grant requests', async () => {
@@ -41,23 +41,38 @@ test('stopping during grant prevents opening a socket or running late snapshots'
   resolveGrant({enabled:true,url:'wss://gateway.example/connect',token:'secret',expiresAt:new Date(f.timer.now()+60000).toISOString()}); await flush();
   assert.equal(f.sockets.length,0); await f.timer.advance(1000); assert.equal(f.requests.length,1);
 });
-test('lease expiry renews using a new grant and handshake timeout falls back', async () => {
-  const f=setup(); await flush(); f.sockets[0].message({type:'ready',v:1}); await flush();
-  await f.timer.advance(55000); assert.equal(f.grants(),2); assert.equal(f.sockets[0].closed,true);
-  await f.timer.advance(50); assert.equal(f.sockets[1].closed,true); await f.timer.advance(10); assert.equal(f.grants(),3); f.stop();
+test('renews on a second connection without a gap or a reload', async () => {
+  const seen=[]; const f=setup({onDelivery:frame=>{seen.push(frame.id);return true;}}); await flush();
+  f.sockets[0].message({type:'ready',v:1}); await flush(); const reads=f.requests.length;
+  await f.timer.advance(43000); assert.equal(f.grants(),2); assert.equal(f.sockets[0].closed,undefined);
+  f.sockets[0].message({v:1,type:'delivery',id:1}); f.sockets[1].message({type:'ready',v:1});
+  f.sockets[0].message({v:1,type:'delivery',id:2}); f.sockets[1].message({v:1,type:'delivery',id:3});
+  await f.timer.advance(2000); assert.equal(f.sockets[0].closed,true); assert.equal(f.sockets[1].closed,undefined);
+  assert.deepEqual(seen,[1,2,3]); assert.equal(f.requests.length,reads);
+  f.stop(); assert.equal(f.sockets[1].closed,true); assert.equal(f.timer.pending(),0);
 });
-
-test('silent half-open sockets reconnect while hidden tabs suspend heartbeat deadlines', async () => {
+test('a renewal that never opens leaves the lease to end and reconnect', async () => {
+  const f=setup(); await flush(); f.sockets[0].message({type:'ready',v:1}); await flush();
+  await f.timer.advance(43050); assert.equal(f.sockets[1].closed,true); assert.equal(f.sockets[0].closed,undefined);
+  await f.timer.advance(11950); assert.equal(f.sockets[0].closed,true); assert.equal(f.grants(),3);
+  const reads=f.requests.length; f.sockets[2].message({type:'ready',v:1}); await flush(); assert.equal(f.requests.length,reads+1); f.stop();
+});
+test('silent half-open sockets reconnect, also in a hidden tab', async () => {
   const f=setup({heartbeatIntervalMs:30, heartbeatTimeoutMs:10}); await flush();
   const socket=f.sockets[0]; socket.message({type:'ready',v:1}); await flush();
-  await f.timer.advance(30); assert.equal(socket.lastSent,'ping');
-  f.doc.hidden=true; f.listeners.get('visibilitychange')(); await f.timer.advance(100); assert.equal(socket.closed,undefined);
-  f.doc.hidden=false; f.listeners.get('visibilitychange')(); await f.timer.advance(30); assert.equal(socket.lastSent,'ping');
-  socket.pong(); await f.timer.advance(30); assert.equal(socket.closed,undefined);
-  await f.timer.advance(10); assert.equal(socket.closed,true);
+  f.doc.hidden=true; f.listeners.get('visibilitychange')();
+  await f.timer.advance(30); assert.equal(socket.lastSent,'ping'); socket.pong();
+  await f.timer.advance(39); assert.equal(socket.closed,undefined);
+  await f.timer.advance(1); assert.equal(socket.closed,true);
   await f.timer.advance(10); assert.equal(f.grants(),2); f.stop();
 });
-
+test('a page left open for half an hour goes quiet until the visitor returns', async () => {
+  const f=setup(); await flush(); f.sockets[0].message({type:'ready',v:1}); await flush();
+  await f.timer.advance(31*60000); const grants=f.grants(), reads=f.requests.length;
+  await f.timer.advance(8*3600000); assert.equal(f.grants(),grants); assert.equal(f.requests.length,reads);
+  f.listeners.get('pointermove')(); await flush();
+  assert.equal(f.grants(),grants+1); assert.equal(f.requests.length,reads+1); f.stop();
+});
 test('typing stops on hide and needs fresh permission on reconnect', async () => {
   const updates = [];
   const f = setup({ onTyping: actors => updates.push(actors) });
