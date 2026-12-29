@@ -277,10 +277,34 @@
 }
 .docsbot-wrapper .docsbot-helpdesk-row {
   display: flex;
-  align-items: flex-end;
+  align-items: flex-start;
   gap: 8px;
   margin-block: 10px;
 }
+/* Same size and position as the bot's avatar, with the person's name below it. */
+.docsbot-wrapper .docsbot-helpdesk-author {
+  display: flex;
+  flex: 0 0 auto;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  width: min-content;
+  min-width: 24px;
+  max-width: 64px;
+}
+.docsbot-wrapper .docsbot-helpdesk-author small {
+  display: -webkit-box;
+  max-width: 100%;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  font-size: 11px;
+  line-height: 1.25;
+  text-align: center;
+  overflow-wrap: break-word;
+  color: var(--docsbot-text-muted);
+}
+.docsbot-wrapper .docsbot-helpdesk-author .docsbot-helpdesk-avatar { flex-basis: 24px; width: 24px; height: 24px; font-size: 11px; }
 .docsbot-wrapper .docsbot-helpdesk-avatar {
   position: relative;
   display: flex;
@@ -370,7 +394,7 @@
   padding: 11px 15px;
   background: color-mix(in srgb, var(--docsbot-color-main) 8%, var(--docsbot-surface-elevated));
   border-radius: 16px;
-  border-end-start-radius: 5px;
+  border-start-start-radius: 5px;
   color: var(--docsbot-text);
   font-size: 15px;
   line-height: 1.5;
@@ -378,11 +402,6 @@
   overflow-wrap: anywhere;
 }
 .docsbot-wrapper .docsbot-helpdesk-reply a { text-decoration: underline; color: inherit; }
-.docsbot-wrapper .docsbot-helpdesk-reply strong {
-  display: block;
-  font-size: 12px;
-  margin-block-end: 4px;
-}
 .docsbot-wrapper .docsbot-helpdesk-sent { display: flex; justify-content: flex-end; }
 
 /* Reserve two full targets without changing the media controls on AI chat. */

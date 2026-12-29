@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 import { installWidgetMocks, mockWidgetConfig } from './helpers/widgetMocks.mjs';
 
-async function offer(page, { mode = 'live', availability, accepted, messages = [], before, label = 'Contact support' } = {}) {
+async function offer(page, { mode = 'live', availability, accepted, messages = [], before, label = 'Contact support', config } = {}) {
   const posts = []; let asked = 0;
-  await installWidgetMocks(page, {...mockWidgetConfig, isAgent:true, useEscalation:true, helpdesk:{enabled:true, mode}});
+  await installWidgetMocks(page, {...mockWidgetConfig, isAgent:true, useEscalation:true, helpdesk:{enabled:true, mode}, ...config});
   await page.route('https://api.docsbot.ai/teams/**/helpdesk/sessions', route => route.fulfill({json:{conversationId:'hd_available',token:'secret'}}));
   await page.route('https://api.docsbot.ai/teams/**/helpdesk/availability', route => { asked++; return availability ? route.fulfill({json:{mode:availability}}) : route.fulfill({status:503}); });
   let ticket = null;
@@ -104,4 +104,23 @@ test('a staff photo falls back to an initial when it cannot load', async ({page}
   await expect(avatars.nth(1)).toHaveText('O');
   await expect(avatars.nth(2)).toHaveText('P');
   await expect(avatars.locator('img')).toHaveCount(1);
+});
+
+test('a staff avatar matches the bot avatar, with the name below it', async ({page}) => {
+  const messages = ['Maya', 'Alexandria', undefined].map((authorName, i) => ({id:String(i),type:'reply',sender:'agent',authorName,text:`Reply ${i}`,createdAt:new Date().toISOString()}));
+  const { root } = await offer(page, {availability:'live', messages, config:{botIcon:'robot'}});
+  const bot = await root.locator('.docsbot-chat-bot-avatar-container').first().boundingBox();
+  await root.getByRole('button',{name:'Contact support'}).click();
+  const rows = root.locator('.docsbot-helpdesk-row');
+  await expect(rows).toHaveCount(3);
+  for (const [i, name] of ['Maya', 'Alexandria', 'Support team'].entries()) {
+    const row = rows.nth(i), bubble = row.locator('.docsbot-helpdesk-reply');
+    await expect(bubble).toHaveText(`Reply ${i}`);
+    const [avatar, text, label] = await Promise.all([row.locator('.docsbot-helpdesk-avatar'), bubble, row.getByText(name)].map(item => item.boundingBox()));
+    expect([avatar.width, avatar.height]).toEqual([bot.width, bot.height]);
+    expect(Math.abs(avatar.y - text.y)).toBeLessThan(2);
+    expect(label.y).toBeGreaterThanOrEqual(avatar.y + avatar.height);
+    expect(label.x + label.width).toBeLessThanOrEqual(text.x);
+  }
+  if (process.env.SHOT) await root.screenshot({path:process.env.SHOT});
 });
