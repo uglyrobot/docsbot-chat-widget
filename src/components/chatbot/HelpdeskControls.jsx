@@ -87,10 +87,9 @@ const Choice = ({ icon, title, hint }) => <>
 
 // Who is helping, what is happening and the ways out, in place of the bot's title.
 export function HelpdeskControls({ typing, ticket, person, team, replied, labels, disabled, onAction }) {
-	const [step, setStep] = useState('');
+	const [confirming, setConfirming] = useState(false);
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState(false);
-	const [invite, setInvite] = useState(null);
 	const [delayed, setDelayed] = useState(false);
 	// Keep ownership unchanged. Surface the existing choices once, including on reload.
 	useEffect(() => {
@@ -104,46 +103,16 @@ export function HelpdeskControls({ typing, ticket, person, team, replied, labels
 		}, Math.max(0, 120000 - elapsed));
 		return () => clearTimeout(timer);
 	}, [ticket.conversationId, ticket.createdAt, ticket.mode, ticket.movedToEmail, replied]);
-	const firstField = useRef(null);
+	const confirm = useRef(null);
 	const actions = useRef(null);
-	const leaveStep = () => {
-		setStep('');
+	const leave = () => {
+		setConfirming(false);
 		setError(false);
 		actions.current?.focus();
 	};
 	useEffect(() => {
-		if (step && !busy) firstField.current?.focus();
-	}, [step, busy, invite]);
-	useEffect(() => {
-		if (!invite) return;
-		const delay = Math.max(0, Date.parse(invite.expiresAt) - Date.now());
-		const timer = setTimeout(() => {
-			setInvite(null);
-			if (step === 'continue') setError('expired');
-		}, delay);
-		return () => clearTimeout(timer);
-	}, [invite, step]);
-	const pending = step === 'continue' && Boolean(invite);
-	const canCancel = pending && typeof invite?.cancelId === 'string' && /^[a-f0-9]{64}$/.test(invite.cancelId);
-	const cancelInvitation = async () => {
-		if (!canCancel) {
-			setInvite(null);
-			return leaveStep();
-		}
-		setBusy(true);
-		setError(false);
-		try {
-			const result = await onAction('continue/cancel', { cancelId: invite.cancelId });
-			if (result?.cancelled !== true) throw new Error();
-			setInvite(null);
-			leaveStep();
-		} catch {
-			// Never imply a copied address has stopped working on a network error.
-			setError('cancel');
-		} finally {
-			setBusy(false);
-		}
-	};
+		if (confirming && !busy) confirm.current?.focus();
+	}, [confirming, busy]);
 	useEffect(() => {
 		// The menu floats over the chat, so a tap anywhere else puts it away.
 		const dismiss = event => {
@@ -159,9 +128,8 @@ export function HelpdeskControls({ typing, ticket, person, team, replied, labels
 		event.preventDefault();
 		event.stopPropagation();
 		details.open = false;
-		// Collapsing keeps a live invitation available for explicit cancellation.
-		if (busy || canCancel) actions.current?.focus();
-		else leaveStep();
+		if (busy) actions.current?.focus();
+		else leave();
 	};
 	const offline = ticket.mode === 'ticket';
 	const locked = disabled || busy;
@@ -171,17 +139,11 @@ export function HelpdeskControls({ typing, ticket, person, team, replied, labels
 		: offline ? returning : !replied ? labels.waitingForAgent : name ? labels.helpdeskTeam : '';
 	const submit = async event => {
 		event.preventDefault();
-		if (locked || pending) return;
-		const contactEmail = new FormData(event.currentTarget).get('email');
+		if (locked) return;
 		setBusy(true);
 		setError(false);
 		try {
-			const result = await onAction(step, contactEmail ? { contactEmail } : {});
-			if (step === 'continue') {
-				if (!/^(?:continue\+|support\+continue_)[a-f0-9]{32}@[a-z0-9.-]+$/.test(result?.address) || !Number.isFinite(Date.parse(result.expiresAt))) throw new Error();
-				// Keep the sender with the temporary invitation in memory in this tab.
-				setInvite({ ...result, from: contactEmail });
-			}
+			await onAction('resume', {});
 		} catch {
 			setError(true);
 		} finally {
@@ -199,27 +161,14 @@ export function HelpdeskControls({ typing, ticket, person, team, replied, labels
 					</span>
 					<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><circle cx="4.5" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="15.5" cy="10" r="1.6"/></svg>
 				</summary>
-				{!step ? <div className="docsbot-helpdesk-choices">
-					{ticket.canMoveToEmail && <button type="button" disabled={locked} onKeyDown={closeDisclosure} onClick={() => setStep('continue')}><Choice icon="M3.5 6.5h17v11h-17zM4 7l8 6 8-6" title={labels.helpdeskEmail} hint={labels.helpdeskEmailHint} /></button>}
-					<button type="button" disabled={locked} onKeyDown={closeDisclosure} onClick={() => setStep('resume')}><Choice icon="M9 6 4 11l5 5M4.5 11H15a5 5 0 0 1 0 10h-2" title={labels.helpdeskResume} hint={labels.helpdeskResumeHint} /></button>
+				{!confirming ? <div className="docsbot-helpdesk-choices">
+					<button type="button" disabled={locked} onKeyDown={closeDisclosure} onClick={() => setConfirming(true)}><Choice icon="M9 6 4 11l5 5M4.5 11H15a5 5 0 0 1 0 10h-2" title={labels.helpdeskResume} hint={labels.helpdeskResumeHint} /></button>
 				</div> : (
 					<form onSubmit={submit} className="docsbot-helpdesk-choices">
-						{step === 'continue' ? <>
-							{!invite && <label>{labels.helpdeskEmailAddress}
-								<input ref={firstField} onKeyDown={closeDisclosure} disabled={locked} name="email" type="email" autoComplete="email" required maxLength={254} />
-							</label>}
-							{!invite ? <span>{labels.helpdeskVerify}</span> : <>
-								<span>{labels.helpdeskEmailAddress} <strong><bdi dir="ltr">{invite.from}</bdi></strong></span>
-								<strong>{labels.helpdeskInviteTo}</strong>
-								<a ref={error ? null : firstField} onKeyDown={closeDisclosure} href={`mailto:${invite.address}`} dir="ltr">{invite.address}</a>
-								<span>{labels.helpdeskInviteExpires} <time dateTime={invite.expiresAt}>{new Date(invite.expiresAt).toLocaleTimeString()}</time></span>
-							</>}
-						</> : <span><strong>{labels.helpdeskResume}</strong><br />{labels.helpdeskResumeHint}</span>}
-						{error && <span role="alert">{error === 'expired' || (error === 'cancel' && !pending)
-							? labels.helpdeskInviteExpired : error === 'cancel' ? labels.helpdeskInviteCancelError : labels.helpdeskError}</span>}
-						{!pending && <button onKeyDown={closeDisclosure} ref={step === 'resume' ? firstField : null} type="submit" disabled={locked}>{labels.continue}</button>}
-						<button type="button" ref={pending && error ? firstField : null} disabled={busy} onKeyDown={closeDisclosure} onClick={pending ? cancelInvitation : leaveStep}>{pending && !canCancel ? labels.close : labels.cancel}</button>
-						{canCancel && <button type="button" disabled={busy} onKeyDown={closeDisclosure} onClick={leaveStep}>{labels.close}</button>}
+						<span><strong>{labels.helpdeskResume}</strong><br />{labels.helpdeskResumeHint}</span>
+						{error && <span role="alert">{labels.helpdeskError}</span>}
+						<button onKeyDown={closeDisclosure} ref={confirm} type="submit" disabled={locked}>{labels.continue}</button>
+						<button type="button" disabled={busy} onKeyDown={closeDisclosure} onClick={leave}>{labels.cancel}</button>
 					</form>
 				)}
 			</details>

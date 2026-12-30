@@ -20,7 +20,7 @@ for (const mode of ['live', 'ticket']) test(`protected ${mode} escalation routes
       await route.fulfill({json:{message:{id:body.clientMessageId,type:'reply',sender:'visitor',text:body.text}}}); return;
     }
     if (route.request().method() === 'GET') expect(route.request().headers()['cache-control']).toBe('no-store');
-    if (route.request().method() === 'POST') { expect(route.request().postDataJSON().mode).toBe(mode); ticket = {mode,status:'open',aiPaused:true,createdAt:new Date(Date.now()-121000).toISOString(),canMoveToEmail:true}; }
+    if (route.request().method() === 'POST') { expect(route.request().postDataJSON().mode).toBe(mode); ticket = {mode,status:'open',aiPaused:true,canMoveToEmail:true,createdAt:new Date(Date.now()-121000).toISOString(),canMoveToEmail:true}; }
     await route.fulfill({json:{ticket,messages}});
   });
   await page.route('https://api.docsbot.ai/teams/**/chat-agent', async route => {
@@ -40,7 +40,7 @@ for (const mode of ['live', 'ticket']) test(`protected ${mode} escalation routes
   await expect(root.getByText(mode === 'ticket' ? 'Your request has been sent to support.' : 'Waiting for a support agent…')).toBeVisible();
   if (mode === 'live') {
     await expect(root.getByText('We’ll reply here in this chat, not by email.')).toBeVisible();
-    await expect(root.getByRole('button',{name:'Continue by email'})).toBeVisible();
+    await expect(root.getByRole('button',{name:'Continue by email'})).toHaveCount(0);
     await expect(root.getByRole('button',{name:'Close request and return to AI'})).toBeVisible();
     expect(aiRequests).toBe(1);
     if (process.env.HELPDESK_CAPTURE) await root.screenshot({path:process.env.HELPDESK_CAPTURE});
@@ -257,23 +257,21 @@ test('narrow helpdesk feedback stays readable and actions remain usable', async 
   expect(await root.locator('.docsbot-wrapper').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
 });
 
-async function emailTransfer(page, current = false) {
+test('the handoff menu only returns to AI, and a failed return keeps the person until a retry works', async ({page}) => {
+  await page.setViewportSize({width:320,height:680});
   await installWidgetMocks(page, {...mockWidgetConfig, isAgent:true, useEscalation:true, helpdesk:{enabled:true,mode:'live'}});
-  const address = 'continue+' + 'a'.repeat(32) + '@reply.example.org';
   const attempts = [];
   let ticket = null;
-  await page.route('https://api.docsbot.ai/teams/**/helpdesk/sessions', route => route.fulfill({json:{conversationId:'hd_old-mail',token:'fixture'}}));
+  await page.route('https://api.docsbot.ai/teams/**/helpdesk/sessions', route => route.fulfill({json:{conversationId:'hd_return',token:'fixture'}}));
   await page.route('https://api.docsbot.ai/teams/**/conversations/**/helpdesk**', route => {
-    const request = route.request(), path = new URL(request.url()).pathname;
+    const path = new URL(route.request().url()).pathname;
     if (path.endsWith('/realtime')) return route.fulfill({json:{enabled:false}});
-    if (request.method() === 'POST') {
-      attempts.push(path.split('/helpdesk').at(-1));
-      if (path.endsWith('/continue')) {
-        expect(request.postDataJSON()).toEqual({contactEmail:'guest@example.org'});
-        return route.fulfill({json:{address,expiresAt:new Date(Date.now()+60000).toISOString(),
-          ...(current && {cancelId:'b'.repeat(64)})}});
-      }
-      ticket = {mode:'live',status:'open',aiPaused:true,canMoveToEmail:true};
+    if (path.endsWith('/resume')) {
+      attempts.push(route.request().postDataJSON());
+      if (attempts.length === 1) return route.fulfill({status:503});
+      ticket = {...ticket,status:'resolved',aiPaused:false};
+    } else if (route.request().method() === 'POST') {
+      ticket = {mode:'live',status:'open',aiPaused:true,canMoveToEmail:true,createdAt:new Date().toISOString()};
     }
     return route.fulfill({json:{ticket,messages:[]}});
   });
@@ -282,43 +280,27 @@ async function emailTransfer(page, current = false) {
   const root = page.locator('#docsbot-widget-embed'), input = root.locator('textarea');
   await input.fill('I need support'); await input.press('Enter');
   await root.getByRole('button',{name:'Contact support'}).click();
-  const tools = root.locator('.docsbot-helpdesk-tools');
-  await tools.locator('summary').press('Enter');
-  await tools.getByRole('button',{name:'Continue by email'}).click();
-  const email = tools.getByLabel('Your email address');
-  await email.fill('guest@example.org'); await email.press('Enter');
-  await expect(tools.getByRole('link')).toHaveAttribute('href','mailto:'+address);
-  await expect(tools.getByText('guest@example.org',{exact:true})).toBeVisible();
-  await expect(tools.getByText('Send an email to',{exact:true})).toBeVisible();
-  await expect(tools.locator('time')).toHaveAttribute('datetime',/Z$/);
-  return {tools,attempts,email,address};
-}
-
-test('an older help desk offers Close for the link without claiming to cancel a pending move', async ({page}) => {
-  const {tools,attempts} = await emailTransfer(page);
-  await expect(tools.getByRole('button',{name:'Cancel'})).toHaveCount(0);
-  await tools.getByRole('button',{name:'Close',exact:true}).press('Enter');
-  await expect(tools.locator('summary')).toBeFocused();
-  await expect(tools.getByRole('link')).toHaveCount(0);
-  expect(attempts).toEqual(['','/continue']);
-});
-
-test('expiry removes the one-time destination, returns focus and retains human control', async ({page}) => {
-  await page.setViewportSize({width:320,height:680});
-  await page.clock.install();
-  const {tools,attempts,email,address} = await emailTransfer(page,true);
-  await expect(tools.getByRole('button',{name:'Cancel'})).toBeEnabled();
-  await expect(tools.getByRole('link')).toBeFocused();
+  const tools = root.locator('.docsbot-helpdesk-tools'), menu = tools.locator('summary');
+  const back = tools.getByRole('button',{name:'Close request and return to AI'}), confirm = tools.getByRole('button',{name:'Continue',exact:true});
+  if (!await back.isVisible()) await menu.press('Enter');
+  await expect(tools.getByRole('button')).toHaveCount(1);
+  if (process.env.HELPDESK_MENU_CAPTURE) await root.screenshot({path:process.env.HELPDESK_MENU_CAPTURE});
+  await back.press('Enter');
+  await expect(confirm).toBeFocused();
+  await confirm.press('Escape');
+  await expect(menu).toBeFocused();
+  await expect(confirm).not.toBeVisible();
+  expect(attempts).toEqual([]);
+  await menu.press('Enter');
+  await back.press('Enter');
   expect(await tools.evaluate(el=>el.scrollWidth-el.clientWidth)).toBeLessThanOrEqual(1);
-  await page.clock.fastForward(61000);
-  await expect(tools.getByRole('alert')).toHaveText('This address expired. Enter your email again.');
-  await expect(tools.getByRole('link')).toHaveCount(0);
-  await expect(email).toBeFocused();
-  await expect(tools.getByRole('button',{name:'Continue',exact:true})).toBeEnabled();
-  const stored = await page.evaluate(()=>JSON.stringify([sessionStorage, localStorage]));
-  expect(stored).not.toContain(address);
-  expect(stored).not.toContain('guest@example.org');
-  expect(attempts).toEqual(['','/continue']);
+  await confirm.press('Enter');
+  await expect(tools.getByRole('alert')).toHaveText('Could not reach support. Please try again.');
+  await expect(confirm).toBeFocused();
+  await confirm.press('Enter');
+  await expect(tools).toHaveCount(0);
+  await expect(root.getByText('You’re back with the AI assistant.')).toBeVisible();
+  expect(attempts).toEqual([{},{}]);
 });
 
 test('before escalation collects name and email on the same protected live thread', async ({page}) => {

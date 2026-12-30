@@ -1781,7 +1781,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	};
 	const changeHelpdeskChannel = async (step, body) => {
 		const session = getHelpdeskSession();
-		if (!session || !liveSupport || !['resume', 'continue', 'continue/cancel'].includes(step)) throw new Error('Invalid handoff');
+		if (!session || !liveSupport || step !== 'resume') throw new Error('Invalid handoff');
 		const generation = helpdeskGenerationRef.current;
 		const response = await helpdeskFetch(`${helpdeskUrl(session)}/${step}`, {
 			method: 'POST', headers: helpdeskHeaders(session), body: JSON.stringify(body), cache: 'no-store'
