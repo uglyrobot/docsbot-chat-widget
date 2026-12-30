@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { SupportAvatar } from './SupportAvatar';
+import { SupportAvatar, SupportTeam } from './SupportAvatar';
 import { safeHelpdeskFilename } from '../../utils/helpdeskSession.mjs';
 
 const fileTypes = ['image/png', 'image/jpeg', 'image/webp', 'text/plain', 'application/pdf'];
@@ -80,7 +80,13 @@ export function HelpdeskUploadButton({ uploads, upload, labels, disabled }) {
 	);
 }
 
-export function HelpdeskControls({ typing, ticket, replied, uploads, labels, Icon, disabled, onAction, onReset }) {
+const Choice = ({ icon, title, hint }) => <>
+	<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={icon} /></svg>
+	<span className="docsbot-helpdesk-choice"><strong>{title}</strong><small>{hint}</small></span>
+</>;
+
+// Who is helping, what is happening and the ways out, in place of the bot's title.
+export function HelpdeskControls({ typing, ticket, person, team, replied, labels, disabled, onAction }) {
 	const [step, setStep] = useState('');
 	const [busy, setBusy] = useState(false);
 	const [error, setError] = useState(false);
@@ -117,15 +123,6 @@ export function HelpdeskControls({ typing, ticket, replied, uploads, labels, Ico
 		}, delay);
 		return () => clearTimeout(timer);
 	}, [invite, step]);
-	if (ticket?.movedToEmail) return (
-		<div className="docsbot-helpdesk-notice" role="status">
-			<Icon kind="success" />
-			<div className="docsbot-helpdesk-notice-content">
-				<span>{labels.helpdeskMoved}</span>
-				<button type="button" className="docsbot-helpdesk-reset" onClick={onReset}>{labels.resetChat}</button>
-			</div>
-		</div>
-	);
 	const pending = step === 'continue' && Boolean(invite);
 	const canCancel = pending && typeof invite?.cancelId === 'string' && /^[a-f0-9]{64}$/.test(invite.cancelId);
 	const cancelInvitation = async () => {
@@ -147,6 +144,15 @@ export function HelpdeskControls({ typing, ticket, replied, uploads, labels, Ico
 			setBusy(false);
 		}
 	};
+	useEffect(() => {
+		// The menu floats over the chat, so a tap anywhere else puts it away.
+		const dismiss = event => {
+			const details = actions.current?.closest('details');
+			if (details?.open && !event.composedPath().includes(details)) details.open = false;
+		};
+		document.addEventListener('pointerdown', dismiss);
+		return () => document.removeEventListener('pointerdown', dismiss);
+	}, []);
 	const closeDisclosure = event => {
 		const details = actions.current?.closest('details');
 		if (event.key !== 'Escape' || !details?.open) return;
@@ -158,7 +164,10 @@ export function HelpdeskControls({ typing, ticket, replied, uploads, labels, Ico
 		else leaveStep();
 	};
 	const offline = ticket.mode === 'ticket';
-	const locked = disabled || busy || uploads.busy;
+	const locked = disabled || busy;
+	const name = person?.authorName;
+	const status = typing ? labels.helpdeskTyping.replace('{name}', typing.name || labels.helpdeskTeam)
+		: offline ? labels.helpdeskReturn : !replied ? labels.waitingForAgent : name ? labels.helpdeskTeam : '';
 	const submit = async event => {
 		event.preventDefault();
 		if (locked || pending) return;
@@ -182,20 +191,16 @@ export function HelpdeskControls({ typing, ticket, replied, uploads, labels, Ico
 		<div className="docsbot-helpdesk-tools">
 			<details>
 				<summary ref={actions} onKeyDown={closeDisclosure}>
-					{typing ? <span className="docsbot-helpdesk-notice-icon docsbot-helpdesk-typing">
-						<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="currentColor">
-							{[4, 9, 14].map(x => <circle key={x} cx={x} cy="9" r="1.6" />)}
-						</svg></span> : replied ? <SupportAvatar /> :
-						<span className="docsbot-helpdesk-notice-icon"><Icon kind={offline ? 'success' : 'waiting'} /></span>}
-					<span className="docsbot-helpdesk-channel" role="status">
-						<span>{typing ? labels.helpdeskTyping.replace('{name}', typing.name || labels.helpdeskTeam) : replied ? labels.helpdeskTeam : offline ? labels.ticketSubmitted : labels.waitingForAgent}</span>
-						{(offline || (delayed && !replied)) && <small>{labels.helpdeskReturn}</small>}
+					{person ? <SupportAvatar name={name} photo={person.authorPhoto} /> : <SupportTeam people={team} />}
+					<span className="docsbot-helpdesk-channel">
+						<strong dir="auto">{name || labels.helpdeskTeam}</strong>
+						<small role="status">{status}{delayed && !replied && !typing && <span>{labels.helpdeskReturn}</span>}</small>
 					</span>
-					<svg aria-hidden="true" width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" strokeWidth="1.6"><path d="m4 7 5 5 5-5"/></svg>
+					<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><circle cx="4.5" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="15.5" cy="10" r="1.6"/></svg>
 				</summary>
 				{!step ? <div className="docsbot-helpdesk-choices">
-					{ticket.canMoveToEmail && <button type="button" disabled={locked} onKeyDown={closeDisclosure} onClick={() => setStep('continue')}>{labels.helpdeskEmail}</button>}
-					<button type="button" disabled={locked} onKeyDown={closeDisclosure} onClick={() => setStep('resume')}>{labels.helpdeskResume}</button>
+					{ticket.canMoveToEmail && <button type="button" disabled={locked} onKeyDown={closeDisclosure} onClick={() => setStep('continue')}><Choice icon="M3.5 6.5h17v11h-17zM4 7l8 6 8-6" title={labels.helpdeskEmail} hint={labels.helpdeskEmailHint} /></button>}
+					<button type="button" disabled={locked} onKeyDown={closeDisclosure} onClick={() => setStep('resume')}><Choice icon="M9 6 4 11l5 5M4.5 11H15a5 5 0 0 1 0 10h-2" title={labels.helpdeskResume} hint={labels.helpdeskResumeHint} /></button>
 				</div> : (
 					<form onSubmit={submit} className="docsbot-helpdesk-choices">
 						{step === 'continue' ? <>
@@ -208,7 +213,7 @@ export function HelpdeskControls({ typing, ticket, replied, uploads, labels, Ico
 								<a ref={error ? null : firstField} onKeyDown={closeDisclosure} href={`mailto:${invite.address}`} dir="ltr">{invite.address}</a>
 								<span>{labels.helpdeskInviteExpires} <time dateTime={invite.expiresAt}>{new Date(invite.expiresAt).toLocaleTimeString()}</time></span>
 							</>}
-						</> : <span>{labels.helpdeskResume}</span>}
+						</> : <span><strong>{labels.helpdeskResume}</strong><br />{labels.helpdeskResumeHint}</span>}
 						{error && <span role="alert">{error === 'expired' || (error === 'cancel' && !pending)
 							? labels.helpdeskInviteExpired : error === 'cancel' ? labels.helpdeskInviteCancelError : labels.helpdeskError}</span>}
 						{!pending && <button onKeyDown={closeDisclosure} ref={step === 'resume' ? firstField : null} type="submit" disabled={locked}>{labels.continue}</button>}
@@ -217,13 +222,21 @@ export function HelpdeskControls({ typing, ticket, replied, uploads, labels, Ico
 					</form>
 				)}
 			</details>
+		</div>
+	);
+}
+
+export function HelpdeskFiles({ uploads, labels, disabled }) {
+	if (!uploads.busy && !uploads.error && !uploads.files.length) return null;
+	return (
+		<div className="docsbot-helpdesk-uploads">
 			{uploads.busy && <progress aria-label={labels.helpdeskAttach} />}
 			{uploads.error && <div role="alert" className="docsbot-helpdesk-inline-error">
 				{uploads.error === 'limit' ? `${labels.helpdeskFilesHint} · ${formats}` : labels.helpdeskError}
 			</div>}
 			{uploads.files.length > 0 && <div className="docsbot-helpdesk-pending">
 				{uploads.files.map(file => (
-					<button key={file.id} type="button" disabled={locked} onClick={() => uploads.remove(file.id)}
+					<button key={file.id} type="button" disabled={disabled || uploads.busy} onClick={() => uploads.remove(file.id)}
 						aria-label={`${labels.cancel} · ${safeHelpdeskFilename(file.name)}`}>
 						<span dir="auto">{safeHelpdeskFilename(file.name)}</span>
 						<span aria-hidden="true">×</span>

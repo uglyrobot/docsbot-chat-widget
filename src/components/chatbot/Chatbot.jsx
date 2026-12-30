@@ -1,6 +1,8 @@
-import { HelpdeskControls, HelpdeskUploadButton, useHelpdeskFiles } from './HelpdeskControls';
+import { HelpdeskControls, HelpdeskFiles, HelpdeskUploadButton, useHelpdeskFiles } from './HelpdeskControls';
+import { getApiBaseUrl } from '../../utils/apiBaseUrl.mjs';
+import { clearSupportSeen, markSupportSeen } from '../../utils/helpdeskUnread.mjs';
 import { startHelpdeskRealtime } from '../../utils/helpdeskRealtime.mjs';
-import { liveReplyDelta, isNativeConversationId, helpdeskFetch, helpdeskStorageKey, readHelpdeskSession, isLiveHelpdesk, staffPhotoUrl, publicHelpdeskMessages, publicHelpdeskAttachments, safeHelpdeskFilename } from '../../utils/helpdeskSession.mjs';
+import { liveReplyDelta, isNativeConversationId, helpdeskFetch, helpdeskStorageKey, readHelpdeskSession, isLiveHelpdesk, staffPhotoUrl, publicSupportTeam, publicHelpdeskMessages, publicHelpdeskAttachments, safeHelpdeskFilename } from '../../utils/helpdeskSession.mjs';
 import { decodeAnswerDelta } from '../../utils/answerDelta.mjs';
 import { preloadOpenUIRenderer } from '../generativeUi/OpenUIResponse';
 import { observeMessageViewport } from '../../utils/observeMessageViewport.mjs';
@@ -57,6 +59,7 @@ import {
 	trimPersistedChatHistory,
 	trimPersistedConversationMessages
 } from '../../utils/localStoragePersistence.mjs';
+import { supportContact, supportContactFields } from '../../utils/supportContact.mjs';
 import { dispatchLeadCaptureEvent } from '../../utils/widgetDomEvents.mjs';
 import {
 	mapChatHistoryStrings,
@@ -348,9 +351,14 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	const [isFetching, setIsFetching] = useState(false);
 	const [helpdeskTicket, setHelpdeskTicket] = useState(null);
 	const [supportMode, setSupportMode] = useState(null);
+	const [supportTeam, setSupportTeam] = useState(null);
+	const supportContactRef = useRef({});
+	const rejectedEmailRef = useRef(null);
 	const [helpdeskSession, setHelpdeskSession] = useState(null);
 	const [helpdeskError, setHelpdeskError] = useState(false);
 	const [helpdeskAgentReplied, setHelpdeskAgentReplied] = useState(false);
+	// Where the conversation went back to AI, so the note stays at that point.
+	const [helpdeskReturnedAfter, setHelpdeskReturnedAfter] = useState(null);
 	const helpdeskSessionRef = useRef(null);
 	const helpdeskInitRef = useRef(null);
 	const helpdeskGenerationRef = useRef(0);
@@ -376,6 +384,8 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	// blocks fallback storage. Only consult the fallback after finding a
 	// capability for this bot, or when the visitor starts a new request.
 	const getHelpdeskSession = () => {
+		// Without Agent Mode there is no help desk, not even for a saved request.
+		if (!isAgent) return null;
 		try {
 			return readHelpdeskSession(localStorage, helpdeskKey, () => localStorage.getItem(conversationIdStorageKey));
 		} catch { return null; }
@@ -424,12 +434,9 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	const hasRestoredConversationRef = useRef(false);
 	const refreshChatHistoryRef = useRef(null);
 	const shouldRedactPii = isPiiRedactionEnabled(piiRedaction);
-	const apiBaseUrl =
-		localDev && typeof localApiBase === 'string' && localApiBase.trim()
-			? localApiBase.trim().replace(/\/+$/, '')
-			: localDev
-				? 'http://127.0.0.1:9000'
-				: 'https://api.docsbot.ai';
+	const apiBaseUrl = getApiBaseUrl(localDev, localApiBase);
+	const staffTyping = (liveChat && typingStaff.find(actor => actor.role === 'operator')) || null;
+	const supportPerson = liveSupport ? Object.values(state.messages).filter(message => message.type === 'helpdesk_reply').pop() : null;
 	const hasConversationStarted = Object.keys(state.messages).length > 1;
 	const isLeadFormVisible = Object.values(state.messages || {}).some(
 		(message) =>
@@ -1108,12 +1115,16 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		});
 	};
 
-	const buildLeadFormMessage = (modeOverride = null) => {
-		if (!isLeadCollectEnabled()) return null;
-		if (!leadCollect || !Array.isArray(leadCollect.fields)) return null;
-		if (leadCollect.fields.length === 0) return null;
+	const currentSupportContact = () => supportContact(
+		{ ...mergeIdentifyMetadata(identify), ...supportContactRef.current }, leadCollect, rejectedEmailRef.current);
 
-		const fields = leadCollect.fields.map((field) => {
+	const buildLeadFormMessage = (modeOverride = null, supportFields = null) => {
+		if (!supportFields && !isLeadCollectEnabled()) return null;
+		const formFields = supportFields || leadCollect?.fields;
+		if (!Array.isArray(formFields)) return null;
+		if (formFields.length === 0) return null;
+
+		const fields = formFields.map((field) => {
 			const { value: _ignoredConfigValue, ...safeField } = field || {};
 			const prefillValue = getLeadFieldPrefill(safeField);
 			const isPrefilled =
@@ -1127,7 +1138,8 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 			return {
 				...safeField,
 				value: prefillValue,
-				isPrefilled
+				// Never lock in an email that support could not use.
+				isPrefilled: isPrefilled && !(supportFields && field.type === 'email' && !currentSupportContact().email)
 			};
 		});
 
@@ -1142,6 +1154,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 			timestamp: Date.now(),
 			leadForm: {
 				mode: modeOverride || leadCollect.mode,
+				cancellable: Boolean(supportFields),
 				fields
 			}
 		};
@@ -1159,14 +1172,14 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	};
 
 	const requestLeadCollectForEscalation = (data) => {
-		if (leadCollect?.mode !== 'before_escalation') {
-			return false;
-		}
-		if (leadCollected) {
-			return false;
-		}
+		// Help desk requests always need a name and email, whatever the lead settings.
+		const supportFields = data?.nativePromptId ? supportContactFields({
+			metadata: { ...mergeIdentifyMetadata(identify), ...supportContactRef.current },
+			leadCollect, collected: leadCollected, labels, rejectedEmail: rejectedEmailRef.current
+		}) : null;
+		if (!supportFields && (leadCollect?.mode !== 'before_escalation' || leadCollected)) return false;
 
-		const leadMessage = buildLeadFormMessage('before_escalation');
+		const leadMessage = buildLeadFormMessage('before_escalation', supportFields);
 		if (!leadMessage) return false;
 
 		const history =
@@ -1186,6 +1199,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 				...leadMessage,
 				leadContext: {
 					type: 'support',
+					nativePromptId: data?.nativePromptId,
 					history
 				}
 			}
@@ -1288,7 +1302,8 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	};
 
 	const handleLeadCollectSubmit = async (message, data, event) => {
-		if (!isLeadCollectEnabled()) return;
+		const isSupportContact = Boolean((pendingLeadCapture || message?.leadContext)?.nativePromptId);
+		if (!isSupportContact && !isLeadCollectEnabled()) return;
 
 		const metadata = mergeIdentifyMetadata(identify);
 		const leadMetadata = {
@@ -1298,7 +1313,11 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		const activeLeadContext =
 			pendingLeadCapture || message?.leadContext || null;
 
-		if (activeLeadContext?.nativePromptId && leadCollect?.mode === 'before_escalation') {
+		if (isSupportContact) supportContactRef.current = data.metadata || {};
+		if (isSupportContact && !(leadCollect && isLeadCollectEnabled())) {
+			// Not a lead. The contact details go with the request itself.
+			updateIdentity(leadMetadata);
+		} else if (isSupportContact) {
 			// Ticket creation reads the conversation metadata. Wait for it to commit.
 			const generation = helpdeskGenerationRef.current;
 			const saved = await captureLead(leadMetadata, data.metadata || {}, true);
@@ -1309,7 +1328,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 			void captureLead(leadMetadata, data.metadata || {});
 		}
 
-		if (leadCollect?.mode === 'before_escalation') {
+		if (isSupportContact || leadCollect?.mode === 'before_escalation') {
 			setLeadCollected(true);
 			finalizeLeadSubmission(
 				{
@@ -1318,6 +1337,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 				leadMetadata,
 				{
 					messageId: message?.id,
+					nativePromptId: activeLeadContext?.nativePromptId,
 					event
 				}
 			);
@@ -1493,7 +1513,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 			// Set trigger: true so the useEffect in BotChatMessage picks it up
 			// and calls runSupportCallback (which shows the loader on the Yes button)
 			setPendingLeadCapture((prev) => ({
-				...(prev || {}),
+				...(prev || { nativePromptId: options.nativePromptId }),
 				type: 'support',
 				trigger: true,
 				metadata: metadata
@@ -1543,6 +1563,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	const ensureHelpdeskSession = async () => {
 		const existing = getHelpdeskSession();
 		if (existing) { helpdeskSessionRef.current = existing; return existing; }
+		if (!isAgent) return null;
 		if (!helpdeskEnabled && !isNativeConversationId(localStorage.getItem(conversationIdStorageKey))) return null;
 		// Existing histories have no capability and cannot be claimed. They remain
 		// on the legacy path until the visitor resets the conversation.
@@ -1595,6 +1616,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		const active = getHelpdeskSession();
 		if (active?.conversationId !== session.conversationId || active.token !== session.token) return;
 		setHelpdeskTicket(data.ticket || null);
+		markSupportSeen(localStorage, helpdeskKey, session.conversationId, data);
 		if (isLiveHelpdesk(data.ticket) || data.ticket?.movedToEmail) interruptHelpdeskTurn();
 		const replies = publicHelpdeskMessages(data.messages);
 		setHelpdeskAgentReplied(previous => replies.length > 0 || (data.incremental === true && previous));
@@ -1607,6 +1629,9 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 			if (following) followSupportReplyRef.current = id;
 			dispatch({ type: 'add_message', payload: { id, variant: 'chatbot', type: 'helpdesk_reply', conversationId: session.conversationId, authorName: message.authorName, authorPhoto: staffPhotoUrl(message.authorAvatar, localDev), message: message.text, helpdeskAttachments: publicHelpdeskAttachments(message), timestamp: Date.parse(message.createdAt) || Date.now(), loading: false } });
 		}
+		const returned = data.ticket?.aiPaused === false && !data.ticket.movedToEmail;
+		setHelpdeskReturnedAfter(previous => !returned ? null : previous || (replies.length
+			? `helpdesk_${replies.at(-1).id}` : Object.keys(stateMessagesRef.current || {}).at(-1) || null));
 	};
 	const uploadHelpdeskAttachment = async (file, signal) => {
 		const session = getHelpdeskSession();
@@ -1668,6 +1693,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 			dispatch({ type: 'clear_messages' });
 			try {
 				localStorage.removeItem(helpdeskKey);
+				clearSupportSeen(localStorage, helpdeskKey);
 				localStorage.removeItem(`DocsBot_${historyKey}_chatHistory`);
 				localStorage.removeItem(`DocsBot_${historyKey}_localChatHistory`);
 			} catch { /* the embed can disallow storage */ }
@@ -1692,24 +1718,33 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	// A live bot takes tickets while no one is available. Ask when the visitor is
 	// offered a person. If this fails, the server still decides on submission.
 	const checkSupportAvailability = async () => {
-		if (!helpdeskEnabled || helpdesk.mode !== 'live') return;
-		let mode = null;
+		if (!helpdeskActive) return;
+		let mode = null, team = [];
 		try {
 			const response = await helpdeskFetch(`${apiBaseUrl}/teams/${teamId}/bots/${botId}/helpdesk/availability`, { headers: helpdeskHeaders(), cache: 'no-store' });
-			if (response.ok) mode = (await response.json()).mode;
+			if (response.ok) ({ mode, team } = await response.json());
 		} catch { /* unknown */ }
-		setSupportMode(['live', 'ticket'].includes(mode) ? mode : null);
+		setSupportTeam(publicSupportTeam(team, localDev));
+		if (helpdesk?.mode === 'live') setSupportMode(['live', 'ticket'].includes(mode) ? mode : null);
 	};
+	useEffect(() => {
+		// After a reload, show who the visitor is waiting for.
+		if (liveSupport && !helpdeskAgentReplied && !supportTeam) void checkSupportAvailability();
+	}, [liveSupport, helpdeskAgentReplied, supportTeam]);
 	const startNativeHelpdesk = async ({ details, clientMessageId, fromError = false } = {}) => {
 		const session = getHelpdeskSession();
 		if (!session) throw new Error('Helpdesk session unavailable');
 		const openingText = fromError ? details?.trim() : details?.trim()
 			? await protectTextForRequest(details.trim()) : '';
+		const contact = currentSupportContact();
 		const response = await helpdeskFetch(helpdeskUrl(session), {
 			method: 'POST',
 			headers: helpdeskHeaders(session),
-			body: JSON.stringify({ mode: supportMode === 'ticket' ? 'ticket' : helpdesk.mode, ...(openingText && { details: openingText, clientMessageId }) })
+			body: JSON.stringify({ mode: supportMode === 'ticket' ? 'ticket' : helpdesk.mode, ...(openingText && { details: openingText, clientMessageId }),
+				...(contact.name && { contactName: contact.name }), ...(contact.email && { contactEmail: contact.email }) })
 		});
+		// The server checks addresses more strictly. Ask again instead of failing every time.
+		if (response.status === 422 && contact.email) rejectedEmailRef.current = contact.email;
 		checkHelpdeskResponse(response);
 		const data = await response.json();
 		const current = getHelpdeskSession();
@@ -1792,7 +1827,8 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 
 	const getConversationId = () => {
 		let conversationId = localStorage.getItem(conversationIdStorageKey);
-		if (!conversationId) {
+		// A support conversation needs its saved session, which only Agent Mode uses.
+		if (!conversationId || (!isAgent && isNativeConversationId(conversationId))) {
 			conversationId = createConversationId();
 		} else {
 			conversationIdRef.current = conversationId;
@@ -2510,11 +2546,14 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		setHelpdeskAgentReplied(false);
 		setHelpdeskError(false);
 		localStorage.removeItem(helpdeskKey);
+		clearSupportSeen(localStorage, helpdeskKey);
+		setHelpdeskReturnedAfter(null);
 		conversationIdRef.current = null;
 		localStorage.removeItem(conversationIdStorageKey);
 		createConversationId();
 
 		// Reset lead collection state so it can trigger again
+		supportContactRef.current = {};
 		setLeadCollected(isLeadCollectionSatisfied());
 		setIsLeadCaptureLocked(false);
 		setPendingLeadCapture(null);
@@ -3805,8 +3844,9 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		setPendingLeadCapture(null);
 		setIsLeadCaptureLocked(false);
 	});
-	const messageLeadCancel = useMessageAction(() => {
+	const messageLeadCancel = useMessageAction((message) => {
 		cancelPendingGeneratedUiAction();
+		if (message?.leadForm?.cancellable) dispatch({ type: 'remove_message', payload: { id: message.id } });
 		messageLeadEscalated();
 	});
 	const messageBookingMetadata = useMessageAction(async (metadata) => {
@@ -3966,7 +4006,8 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 								className={clsx(
 									'docsbot-chat-header',
 									isEmbeddedBox && hideHeader && 'unbranded',
-									hasConversationStarted && 'is-small'
+									hasConversationStarted && 'is-small',
+									liveSupport && 'is-support'
 								)}
 								data-shadow={
 									isWhite &&
@@ -3975,7 +4016,10 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 										isEmbeddedBox)
 								}
 							>
-								<div
+								{liveSupport ? (
+									<HelpdeskControls typing={staffTyping} ticket={helpdeskTicket} person={supportPerson} team={supportTeam} replied={helpdeskAgentReplied} labels={labels}
+										disabled={isFetching || uploads.busy} onAction={changeHelpdeskChannel} />
+								) : <div
 									className="docsbot-chat-header-inner"
 									style={{ width: '100%' }}
 								>
@@ -4041,7 +4085,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 											/>
 										</div>
 									)}
-								</div>
+								</div>}
 							</div>
 
 							<div
@@ -4068,6 +4112,12 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 									onHelpdeskDownload={messageAttachmentDownload}
 									AttachmentList={HelpdeskAttachments}
 									helpdeskLabels={labels}
+									staffTypingName={staffTyping ? staffTyping.name || labels.helpdeskTeam : null}
+									staffPhoto={supportPerson?.authorPhoto}
+									supportTeam={supportTeam}
+									supportWaiting={liveSupport && !helpdeskAgentReplied}
+									supportSent={liveSupport && !helpdeskAgentReplied && helpdeskTicket.mode === 'ticket'}
+									supportReturnedAfter={helpdeskReturnedAfter}
 									onSendGeneratedUiMessage={messageSendGeneratedUi}
 									uiActionsPending={isFetching || isLeadFormVisible || isLeadCaptureLocked}
 									inputRef={inputRef}
@@ -4236,14 +4286,14 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 											</div>
 										)}
 										{helpdeskError && <div className="docsbot-helpdesk-notice is-error" role="alert"><span className="docsbot-helpdesk-notice-icon"><HelpdeskIcon kind="error" /></span><div className="docsbot-helpdesk-notice-content"><span>{labels.helpdeskError}</span>{helpdeskSessionInvalid && <button className="docsbot-helpdesk-reset" type="button" onClick={refreshChatHistory}>{labels.resetChat}</button>}</div></div>}
-										{(liveSupport || movedToEmail) && (
-											<HelpdeskControls typing={liveChat && typingStaff.find(actor => actor.role === 'operator')} ticket={helpdeskTicket} replied={helpdeskAgentReplied} labels={labels}
-												Icon={HelpdeskIcon} uploads={uploads} disabled={isFetching}
-												onAction={changeHelpdeskChannel} onReset={refreshChatHistory} />
-										)}
-										{helpdeskTicket?.aiPaused === false && !movedToEmail && (
-											<div className="docsbot-helpdesk-notice" role="status"><HelpdeskIcon kind="success"/>{labels.helpdeskReturned}</div>
-										)}
+										{movedToEmail && <div className="docsbot-helpdesk-notice" role="status">
+											<HelpdeskIcon kind="success" />
+											<div className="docsbot-helpdesk-notice-content">
+												<span>{labels.helpdeskMoved}</span>
+												<button type="button" className="docsbot-helpdesk-reset" onClick={refreshChatHistory}>{labels.resetChat}</button>
+											</div>
+										</div>}
+										{liveSupport && <HelpdeskFiles uploads={uploads} labels={labels} disabled={isFetching} />}
 										<form
 											hidden={movedToEmail}
 											style={movedToEmail ? { display: 'none' } : undefined}

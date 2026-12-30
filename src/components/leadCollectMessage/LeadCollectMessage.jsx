@@ -365,6 +365,9 @@ export const LeadCollectMessage = ({
 							</div>
 								{failed && <div role="alert" className="docsbot-helpdesk-inline-error">{labels.helpdeskError}</div>}
 								<div className="flex items-center justify-end gap-3 pt-2">
+									{payload.leadForm.cancellable && <button type="button" disabled={saving}
+										className="docsbot-helpdesk-cancel rounded-md px-4 py-2 text-sm font-semibold"
+										onClick={() => onLeadCollectCancel?.(payload)}>{labels.cancel}</button>}
 									<button
 										type="submit" disabled={saving}
 										className="rounded-md px-4 py-2 text-sm font-semibold shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"

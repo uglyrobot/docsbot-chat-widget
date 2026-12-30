@@ -1,5 +1,5 @@
 import { revealWidgetControl } from '../../utils/revealWidgetControl.mjs';
-import { SupportAvatar } from '../chatbot/SupportAvatar';
+import { SupportTeam } from '../chatbot/SupportAvatar';
 import { helpdeskStorageKey, readHelpdeskSession } from '../../utils/helpdeskSession.mjs';
 import {AssistantResponseFrame,AssistantTextBubble} from '../generativeUi/AssistantResponseFrame';
 import MixedAnswer from '../generativeUi/MixedAnswer';
@@ -337,6 +337,7 @@ export const BotChatMessageContent = ({
 	nativeTicket,
 	nativeHandoff,
 	supportMode,
+	supportTeam,
 	onCheckSupport,
 	onNativeEscalate
 }) => {
@@ -1668,15 +1669,14 @@ export const BotChatMessageContent = ({
 						<div
 							className={clsx(
 								'docbot-chat-bot-message-rate',
-								'docsbot-helpdesk-actions',
-								onNativeEscalate && 'docsbot-helpdesk-offer',
+								onNativeEscalate && 'docsbot-helpdesk-actions docsbot-helpdesk-offer',
 								botIcon && 'has-avatar'
 							)}
 							ref={supportControlsRef}
 						>
 							{onNativeEscalate && (
 								<div className="docsbot-helpdesk-offer-team">
-									<SupportAvatar status={supportMode && (supportMode === 'live' ? 'online' : 'away')} />
+									<SupportTeam people={supportTeam} status={supportMode && (supportMode === 'live' ? 'online' : 'away')} />
 									<span>
 										<strong>{labels.helpdeskTeam}</strong>
 										<small role="status">{supportMode === 'live' ? labels.helpdeskOnline : supportMode === 'ticket' ? labels.helpdeskAway : nativeTicket ? labels.helpdeskReturn : ''}</small>
@@ -1699,7 +1699,7 @@ export const BotChatMessageContent = ({
 							{supportError && <div className="docsbot-helpdesk-inline-error" role="alert"><svg className="docsbot-helpdesk-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16.5h.01"/></svg><span>{labels.helpdeskError}</span></div>}
 							<button
 								type="button"
-								className="docsbot-helpdesk-action-primary"
+								className={onNativeEscalate ? "docsbot-helpdesk-action-primary" : undefined}
 								disabled={isSupportLoading}
 								onClick={(e) => {
 									let history = chatHistory || [];
@@ -1711,7 +1711,7 @@ export const BotChatMessageContent = ({
 										}
 									}
 									if (
-										leadCollectMode === 'before_escalation'
+										onNativeEscalate || leadCollectMode === 'before_escalation'
 									) {
 										const didOpen =
 											typeof onLeadCollectRequest ===
@@ -1786,7 +1786,7 @@ export const BotChatMessageContent = ({
 											inputRef.current.focus();
 										}
 									}}
-									className="docsbot-helpdesk-action-secondary"
+									className={onNativeEscalate ? "docsbot-helpdesk-action-secondary" : ""}
 								>
 									<span dir="auto">
 										{payload.responses?.no ||
@@ -1827,7 +1827,7 @@ export const BotChatMessageContent = ({
 					<button
 						type="button"
 						onClick={(e) => {
-							if (onNativeEscalate && leadCollectMode === 'before_escalation' &&
+							if (onNativeEscalate &&
 								onLeadCollectRequest?.({ history: chatHistory || [], nativePromptId: payload.id })) return;
 							runSupportCallback(e, chatHistory || []);
 						}}

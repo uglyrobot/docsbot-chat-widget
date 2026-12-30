@@ -16,7 +16,7 @@ async function offer(page, { mode = 'live', availability, accepted, messages = [
     }
     return route.fulfill({json:{ticket,messages:ticket ? messages : []}});
   });
-  await page.route('**/availability-harness', route => route.fulfill({contentType:'text/html; charset=utf-8',body:`<body><div id="docsbot-widget-embed" style="height:650px"></div><script src="/chat.js"></script><script>window.ready=DocsBotAI.mount({id:'test/available',options:{isAgent:true}})</script></body>`}));
+  await page.route('**/availability-harness', route => route.fulfill({contentType:'text/html; charset=utf-8',body:`<body><div id="docsbot-widget-embed" style="height:650px"></div><script src="/chat.js"></script><script>window.ready=DocsBotAI.mount({id:'test/available',options:{identify:{name:'Guest',email:'guest@example.com'},isAgent:true}})</script></body>`}));
   await page.goto('/availability-harness'); await page.evaluate(() => window.ready);
   const root = page.locator('#docsbot-widget-embed');
   const input = root.locator('textarea').first();
@@ -59,7 +59,8 @@ test('a ticket-only bot never claims to be online or away', async ({page}) => {
   const { root, asked } = await offer(page, {mode:'ticket', availability:'live'});
   await expect(details(root)).toBeVisible();
   await expect(root.getByText(/We’re (online|away)/)).toHaveCount(0);
-  expect(asked()).toBe(0);
+  // It asks once, only for the team's faces.
+  expect(asked()).toBe(1);
 });
 
 // The model words its own button, so it can promise a connection nobody can make.

@@ -49,6 +49,11 @@ export function staffPhotoUrl(id, localDev = false) {
   return typeof id === 'string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(id)
     ? `${localDev ? 'http://localhost:3000' : 'https://docsbot.ai'}/api/avatars/${id}` : undefined;
 }
+// Faces for "Support team": first names and photo ids only, at most three.
+export function publicSupportTeam(team, localDev = false) {
+  return (Array.isArray(team) ? team : []).filter(person => typeof person?.name === 'string' && person.name.trim() && person.name.length <= 32)
+    .slice(0, 3).map(({ name, avatar }) => ({ name, photo: staffPhotoUrl(avatar, localDev) }));
+}
 export function safeHelpdeskFilename(name) {
   const cleaned = String(name || '').replace(/[\\/\u0000-\u001f\u007f]/g, '_').trim().replace(/^\.+/, '');
   return cleaned && cleaned !== '.' && cleaned !== '..' ? cleaned : 'download';
