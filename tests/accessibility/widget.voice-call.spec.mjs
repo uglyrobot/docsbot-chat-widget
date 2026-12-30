@@ -715,6 +715,7 @@ test('voice custom and support callbacks receive complete canonical history', as
 	await root.getByRole('button', { name: 'Help' }).click();
 	await root.getByRole('button', { name: 'Start voice call' }).click();
 	await expect(root.locator('.docsbot-voice-call-view')).toBeVisible();
+	await page.waitForFunction(() => Boolean(window.__docsbotVoiceChannel));
 
 	await page.evaluate(() => {
 		window.__emitDocsBotVoiceEvent({

@@ -448,6 +448,24 @@
   overflow-wrap: anywhere;
 }
 .docsbot-wrapper .docsbot-helpdesk-reply a { text-decoration: underline; color: inherit; }
+.docsbot-wrapper .docsbot-helpdesk-text { white-space: normal; }
+.docsbot-wrapper .docsbot-helpdesk-text :where(p, ul, ol, blockquote, pre, table, li) { margin: 0; color: inherit; font-size: inherit; line-height: inherit; }
+.docsbot-wrapper .docsbot-helpdesk-text > * + *,
+.docsbot-wrapper .docsbot-helpdesk-text :is(blockquote, li) > * + * { margin-top: 10px; }
+.docsbot-wrapper .docsbot-helpdesk-text :is(ul, ol) { padding: 0; padding-inline-start: 22px; list-style: disc outside; }
+.docsbot-wrapper .docsbot-helpdesk-text ol { list-style-type: decimal; }
+.docsbot-wrapper .docsbot-helpdesk-text li { display: list-item; }
+.docsbot-wrapper .docsbot-helpdesk-text li + li,
+.docsbot-wrapper .docsbot-helpdesk-text li > :is(ul, ol) { margin-top: 4px; }
+.docsbot-wrapper .docsbot-helpdesk-text :is(strong, th) { font-weight: 600; }
+.docsbot-wrapper .docsbot-helpdesk-text em { font-style: italic; }
+.docsbot-wrapper .docsbot-helpdesk-text blockquote { padding: 0; padding-inline-start: 10px; border: 0; border-inline-start: 3px solid var(--docsbot-border); }
+.docsbot-wrapper .docsbot-helpdesk-text :is(code, pre) { font-family: ui-monospace, Menlo, monospace; font-size: 13px; background: color-mix(in srgb, currentColor 8%, transparent); border-radius: 4px; color: inherit; }
+.docsbot-wrapper .docsbot-helpdesk-text code { padding: 1px 4px; }
+.docsbot-wrapper .docsbot-helpdesk-text pre { padding: 8px 10px; white-space: pre-wrap; }
+.docsbot-wrapper .docsbot-helpdesk-table { overflow-x: auto; }
+.docsbot-wrapper .docsbot-helpdesk-text table { border-collapse: collapse; }
+.docsbot-wrapper .docsbot-helpdesk-text :is(th, td) { padding: 5px 8px; border: 1px solid var(--docsbot-border); text-align: start; vertical-align: top; overflow-wrap: normal; }
 .docsbot-wrapper .docsbot-helpdesk-sent { display: flex; justify-content: flex-end; }
 
 /* Reserve two full targets without changing the media controls on AI chat. */

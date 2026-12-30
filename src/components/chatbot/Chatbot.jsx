@@ -3747,14 +3747,17 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		followSupportReplyRef.current = null;
 		let frames = 0;
 		let frameId = null;
+		let placed = 0;
 		const follow = () => {
 			const container = ref.current;
 			const message = messagesRefs.current[id]?.current;
-			if (!container) return;
+			// The customer scrolled up while this was settling. Leave them there.
+			if (!container || container.scrollTop < placed - 2) return;
 			const latest = container.scrollHeight - bottomScrollSpacerHeight - container.clientHeight;
 			const top = message ? container.scrollTop + message.getBoundingClientRect().top -
 				container.getBoundingClientRect().top - 16 : latest;
 			container.scrollTop = Math.max(0, Math.min(latest, top));
+			placed = container.scrollTop;
 			// The status card can resize the viewport just after a reply appears.
 			if (++frames < 4) frameId = window.requestAnimationFrame(follow);
 		};

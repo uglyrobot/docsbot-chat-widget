@@ -1,6 +1,6 @@
 {
   "scripts": {
-    "test:labels": "node --test src/utils/helpdeskLinks.test.mjs src/utils/mergeWidgetLabels.test.mjs src/utils/localeLabelCompleteness.test.mjs src/utils/chatbotMessageState.test.mjs src/utils/chatHistoryTransforms.test.mjs",
+    "test:labels": "node --test src/utils/replyFormat.test.mjs src/utils/mergeWidgetLabels.test.mjs src/utils/localeLabelCompleteness.test.mjs src/utils/chatbotMessageState.test.mjs src/utils/chatHistoryTransforms.test.mjs",
     "test:widget-api": "node --test src/utils/widgetMessageReady.test.mjs",
     "test:options": "node --test src/utils/runtimeWidgetOptions.test.mjs",
     "test:options:browser": "playwright test --config playwright.runtime.config.mjs",

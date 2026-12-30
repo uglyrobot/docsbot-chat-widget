@@ -35,6 +35,7 @@ import voiceToolSearchingSrc from '../../assets/audio/voiceToolSearchingSrc.mjs'
 import { isVoiceSearchToolName } from './voiceOrbPresentation.mjs';
 import { BotChatMessage } from '../botChatMessage/BotChatMessage';
 import { SupportAvatar } from '../chatbot/SupportAvatar';
+import { FormattedReply } from '../chatbot/FormattedReply';
 import { Options } from '../options/Options';
 import { UserChatMessage } from '../userChatMessage/UserChatMessage';
 import { VoiceOrb } from './VoiceOrb';
@@ -126,7 +127,7 @@ function renderMessageBody(
 					<small dir="auto">{message.authorName}</small>
 				</div>
 				<div className="docsbot-helpdesk-body">
-					<div className="docsbot-helpdesk-reply" dir="auto">{message.message}</div>
+					<div className="docsbot-helpdesk-reply"><FormattedReply text={message.message} /></div>
 				</div>
 			</div>
 		);

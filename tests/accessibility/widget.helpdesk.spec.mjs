@@ -303,6 +303,36 @@ test('the handoff menu only returns to AI, and a failed return keeps the person 
   expect(attempts).toEqual([{},{}]);
 });
 
+test('a formatted staff reply shows lists, bold and links, and never HTML', async ({page}) => {
+  await page.setViewportSize({width:320,height:900});
+  await installWidgetMocks(page, {...mockWidgetConfig, isAgent:true, useEscalation:true, helpdesk:{enabled:true,mode:'live'}});
+  let ticket = null;
+  const text = 'Hi Sam, **two steps** left:\n\n1. Open *Settings*\n2. Read [the guide](https://docs.example.org/guide)\n\n| Plan | Price |\n| --- | --- |\n| Pro | $9 |\n| Enterprise | Contact us |\n\n<img src=x onerror=alert(1)> 2*3*4';
+  await page.route('https://api.docsbot.ai/teams/**/helpdesk/sessions', route => route.fulfill({json:{conversationId:'hd_format',token:'fixture'}}));
+  await page.route('https://api.docsbot.ai/teams/**/conversations/**/helpdesk**', route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith('/realtime')) return route.fulfill({json:{enabled:false}});
+    if (route.request().method() === 'POST') ticket = {mode:'live',status:'open',aiPaused:true,createdAt:new Date().toISOString()};
+    return route.fulfill({json:{ticket,messages:ticket ? [{id:'f1',type:'reply',sender:'agent',authorName:'Maya',text,createdAt:new Date().toISOString()}] : []}});
+  });
+  await page.route('**/helpdesk-harness', route => route.fulfill({contentType:'text/html; charset=utf-8',body:`<html><body><div id="docsbot-widget-embed" style="height:860px"></div><script src="/chat.js"></script><script>window.ready = DocsBotAI.mount({id:'test/helpdesk', options:{identify:{name:'Guest',email:'guest@example.com'},isAgent:true}});</script></body></html>`}));
+  await page.goto('/helpdesk-harness'); await page.evaluate(() => window.ready);
+  const root = page.locator('#docsbot-widget-embed'), input = root.locator('textarea');
+  await input.fill('I need support'); await input.press('Enter');
+  await root.getByRole('button',{name:'Contact support'}).click();
+  const reply = root.locator('.docsbot-helpdesk-reply');
+  await expect(reply.locator('strong')).toHaveText('two steps');
+  await expect(reply.locator('ol > li')).toHaveText(['Open Settings','Read the guide']);
+  await expect(reply.locator('ol')).toHaveCSS('list-style-type','decimal');
+  await expect(reply.locator('ol')).toHaveCSS('margin-top','10px');
+  await expect(reply.getByRole('link',{name:'the guide'})).toHaveAttribute('href','https://docs.example.org/guide');
+  await expect(reply.locator('td')).toHaveText(['Pro','$9','Enterprise','Contact us']);
+  await expect(reply.locator('img')).toHaveCount(0);
+  await expect(reply).toContainText('<img src=x onerror=alert(1)> 2*3*4');
+  expect(await root.locator('.docsbot-wrapper').evaluate(el=>el.scrollWidth<=el.clientWidth)).toBe(true);
+  if (process.env.HELPDESK_FORMAT_CAPTURE) await root.screenshot({path:process.env.HELPDESK_FORMAT_CAPTURE});
+});
+
 test('before escalation collects name and email on the same protected live thread', async ({page}) => {
   const leadCollect = {enabled:true, mode:'before_escalation', fields:[
     {key:'name',label:'Name',type:'text',required:true},

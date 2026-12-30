@@ -6,7 +6,7 @@ import { UserChatMessage } from '../userChatMessage/UserChatMessage';
 import { useChatbot } from '../chatbotContext/ChatbotContext';
 import { getVisibleMessageKeys } from '../../utils/chatbotMessageState.mjs';
 import { SupportAvatar, SupportTeam } from './SupportAvatar';
-import { linkParts } from '../../utils/helpdeskLinks.mjs';
+import { FormattedReply } from './FormattedReply';
 
 // Several replies in a row read as one turn: one avatar, and one time at the end.
 const sameTurn = (a, b) => a?.type === 'helpdesk_reply' && b?.type === 'helpdesk_reply' &&
@@ -90,7 +90,7 @@ const BotMessage = memo(function BotMessage({
 	continued,
 	...props
 }) {
-	// Human replies are plain text with web links. Don't run bot markdown, ratings or UI actions.
+	// Human replies have simple formatting and links. Don't run bot markdown, ratings or UI actions.
 	if (message.type === 'helpdesk_reply') return (
 		<div ref={props.messageBoxRef} className="docsbot-helpdesk-row" data-continues={continues || undefined}>
 			<div className="docsbot-helpdesk-author">
@@ -99,9 +99,7 @@ const BotMessage = memo(function BotMessage({
 			</div>
 			<div className="docsbot-helpdesk-body">
 			<div className="docsbot-helpdesk-reply">
-			{message.message && <div dir="auto">{linkParts(message.message).map(({ text, href }, index) => href
-				? <a key={index} href={href} target="_blank" rel="noopener noreferrer">{text}</a>
-				: <Fragment key={index}>{text}</Fragment>)}</div>}
+			{message.message && <FormattedReply text={message.message} />}
 			{AttachmentList && message.helpdeskAttachments?.length > 0 && (
 				<AttachmentList files={message.helpdeskAttachments} conversationId={conversationId} onDownload={onHelpdeskDownload} labels={helpdeskLabels} />
 			)}
