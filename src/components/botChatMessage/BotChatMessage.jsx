@@ -1,3 +1,6 @@
+import { revealWidgetControl } from '../../utils/revealWidgetControl.mjs';
+import { SupportTeam } from '../chatbot/SupportAvatar';
+import { helpdeskStorageKey, readHelpdeskSession } from '../../utils/helpdeskSession.mjs';
 import {AssistantResponseFrame,AssistantTextBubble} from '../generativeUi/AssistantResponseFrame';
 import MixedAnswer from '../generativeUi/MixedAnswer';
 import {plainMixedAnswer,hasMixedUi} from '../../utils/mixedAnswer.mjs';
@@ -330,13 +333,21 @@ export const BotChatMessageContent = ({
 	isCalendlyScriptReady,
 	isTidyCalScriptReady,
 	onEndVoiceCall,
-	onSendVoiceUserText
+	onSendVoiceUserText,
+	nativeTicket,
+	nativeHandoff,
+	supportMode,
+	supportTeam,
+	supportEmails,
+	onCheckSupport,
+	onNativeEscalate
 }) => {
 	const [rating, setRating] = useState(payload.rating || 0);
 	const [ratingSubmitted, setRatingSubmitted] = useState(false);
 	const {
 		teamId,
 		botId,
+		storageScope,
 		botName,
 		useGenerativeUI,
 		botIcon,
@@ -366,6 +377,30 @@ export const BotChatMessageContent = ({
 	}
 	const contentRef = useRef(null);
 	const [isSupportLoading, setIsSupportLoading] = useState(false);
+	const [supportError, setSupportError] = useState(false);
+	const [supportResolved, setSupportResolved] = useState(false);
+	const supportControlsRef = useRef(null);
+	const supportDetails = useRef('');
+	const supportIntake = useRef(null);
+	const offersSupport = Boolean(onNativeEscalate) && isAgent && payload.isLast &&
+		payload.type === 'support_escalation' && !supportResolved && !nativeHandoff;
+	useEffect(() => {
+		if (!offersSupport) return;
+		// Keep the form steady once the visitor has started writing.
+		const check = () => { if (!supportDetails.current.trim()) onCheckSupport?.(); };
+		check();
+		const timer = setInterval(check, 30000);
+		return () => clearInterval(timer);
+	}, [offersSupport, onCheckSupport]);
+	useEffect(() => {
+		// The message field makes the offer taller. Keep its action in view.
+		if (offersSupport && supportMode === 'ticket') scrollToBottom(chatContainerRef);
+	}, [offersSupport, supportMode, chatContainerRef]);
+	useEffect(() => {
+		if (payload.type !== 'support_escalation' || !payload.isLast || supportResolved) return;
+		const frame = requestAnimationFrame(() => revealWidgetControl(chatContainerRef?.current, supportControlsRef.current));
+		return () => cancelAnimationFrame(frame);
+	}, [payload.type, payload.isLast, supportError, supportResolved, chatContainerRef]);
 	const [isCopied, setIsCopied] = useState(false);
 	const [lightboxImage, setLightboxImage] = useState(null);
 	const [lightboxTrigger, setLightboxTrigger] = useState(null);
@@ -532,6 +567,23 @@ export const BotChatMessageContent = ({
 
 	const runSupportCallback = async (e, history, metadataOverride) => {
 		setIsSupportLoading(true);
+		if (onNativeEscalate) {
+			try {
+				// Keep the redacted question when the model failed before writing history.
+				const details = payload.helpdeskQuestion || (nativeTicket ? supportDetails.current.trim() : '');
+				if (!supportIntake.current || supportIntake.current.details !== details) {
+					supportIntake.current = { details, fromError: Boolean(payload.helpdeskQuestion), clientMessageId: uuidv4() };
+				}
+				await onNativeEscalate(supportIntake.current);
+				setSupportError(false);
+				setSupportResolved(true);
+			} catch {
+				setSupportError(true);
+			} finally {
+				setIsSupportLoading(false);
+			}
+			return;
+		}
 
 		// Prevent default to ensure we complete the request before navigation, not really needed as they are not links anymore
 		if (e && e.preventDefault) {
@@ -543,6 +595,8 @@ export const BotChatMessageContent = ({
 			? `http://127.0.0.1:9000`
 			: `https://api.docsbot.ai`;
 
+		const session = readHelpdeskSession(localStorage, helpdeskStorageKey(teamId, storageScope ? botId + "-" + storageScope : botId), payload.conversationId);
+		const conversationHeaders = { ...headers, ...(session?.token && { 'X-Helpdesk-Token': session.token }) };
 		let apiUrl;
 		if (payload.answerId) {
 			apiUrl = `${apiBase}/teams/${teamId}/bots/${botId}/support/${payload.answerId}`;
@@ -576,7 +630,7 @@ export const BotChatMessageContent = ({
 			// Make the API call
 			await fetch(apiUrl, {
 				method: 'PUT',
-				headers
+				headers: payload.answerId ? headers : conversationHeaders
 			});
 
 			// run callback if provided
@@ -616,7 +670,7 @@ export const BotChatMessageContent = ({
 						const ticketResponse = await fetch(
 							`${apiBase}/teams/${teamId}/bots/${botId}/conversations/${payload.conversationId}/ticket`,
 							{
-								headers
+								headers: conversationHeaders
 							}
 						);
 						const ticket = await ticketResponse.json();
@@ -814,7 +868,9 @@ export const BotChatMessageContent = ({
 		if (
 			pendingLeadCapture?.trigger &&
 			pendingLeadCapture?.type === 'support' &&
-			payload.type === 'support_escalation'
+			(pendingLeadCapture.nativePromptId
+				? onNativeEscalate && pendingLeadCapture.nativePromptId === payload.id && !nativeHandoff && !supportResolved
+				: payload.type === 'support_escalation')
 		) {
 			runSupportCallback(
 				null,
@@ -884,6 +940,7 @@ export const BotChatMessageContent = ({
 		Boolean(payload.schedulerEmbed?.path) ||
 		Boolean(payload.stripeBilling) ||
 		payload.type === 'support_escalation' ||
+		payload.type === 'helpdesk_reply' ||
 		(payload.type === 'custom_button' && Boolean(payload.voiceCall));
 	const showMessageBubble =
 		payload.loading ||
@@ -1601,40 +1658,70 @@ export const BotChatMessageContent = ({
         It shows a custom thumbs up/down button for the user to rate the answer.
         The saveRating function makes an API call to store the user's feedback.
       */}
-			{useEscalation &&
+			{(useEscalation || onNativeEscalate) &&
 				isAgent &&
 				payload.isLast &&
 				!(payload.voiceCall && voiceEscalationResolved) &&
 				payload.type == 'support_escalation' &&
-				(supportLink ||
+				!supportResolved && !nativeHandoff &&
+				(onNativeEscalate || supportLink ||
 					(supportCallback &&
 						typeof supportCallback === 'function')) && (
 					<>
 						<div
 							className={clsx(
 								'docbot-chat-bot-message-rate',
+								onNativeEscalate && 'docsbot-helpdesk-actions docsbot-helpdesk-offer',
 								botIcon && 'has-avatar'
 							)}
+							ref={supportControlsRef}
 						>
+							{onNativeEscalate && (
+								<div className="docsbot-helpdesk-offer-team">
+									<SupportTeam people={supportTeam} status={supportMode && (supportMode === 'live' ? 'online' : 'away')} />
+									<span>
+										<strong>{labels.helpdeskTeam}</strong>
+										<small role="status">{supportMode === 'live' ? labels.helpdeskOnline : supportMode === 'ticket' ? labels.helpdeskAway : nativeTicket ? (supportEmails ? labels.helpdeskReturnEmail : labels.helpdeskReturn) : ''}</small>
+									</span>
+								</div>
+							)}
+							{nativeTicket && onNativeEscalate && !payload.voiceCall && (
+								<label className="docsbot-helpdesk-details">{labels.helpdeskDetails}
+									<textarea rows={2} maxLength={2000} defaultValue={supportDetails.current}
+										disabled={isSupportLoading} dir="auto"
+										onChange={event => { supportDetails.current = event.target.value; }}
+										onKeyDown={event => {
+											if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
+												event.preventDefault();
+												supportControlsRef.current?.querySelector('.docsbot-helpdesk-action-primary')?.click();
+											}
+										}} />
+								</label>
+							)}
+							{supportError && <div className="docsbot-helpdesk-inline-error" role="alert"><svg className="docsbot-helpdesk-icon" viewBox="0 0 24 24" fill="none" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7.5v5M12 16.5h.01"/></svg><span>{labels.helpdeskError}</span></div>}
 							<button
 								type="button"
+								className={onNativeEscalate ? "docsbot-helpdesk-action-primary" : undefined}
 								disabled={isSupportLoading}
 								onClick={(e) => {
 									let history = chatHistory || [];
 									if (payload.voiceCall) {
-										setVoiceEscalationResolved(true);
+										// The help desk can fail and be tried again from the chat.
+										if (!onNativeEscalate) setVoiceEscalationResolved(true);
 										const finalized = onEndVoiceCall?.();
 										if (Array.isArray(finalized)) {
 											history = finalized;
 										}
 									}
 									if (
-										leadCollectMode === 'before_escalation'
+										onNativeEscalate || leadCollectMode === 'before_escalation'
 									) {
 										const didOpen =
 											typeof onLeadCollectRequest ===
 												'function' &&
 											onLeadCollectRequest({
+												nativePromptId: onNativeEscalate ? payload.id : undefined,
+												voiceCall: payload.voiceCall && Boolean(onEndVoiceCall),
 												history
 											});
 										if (didOpen) {
@@ -1652,7 +1739,8 @@ export const BotChatMessageContent = ({
 									<Loader />
 								) : (
 									<span dir="auto">
-										{payload.responses?.yes ||
+										{/* The AI's wording promises a connection, so don't use it when this opens a ticket. */}
+										{(!(onNativeEscalate && nativeTicket) && payload.responses?.yes) ||
 											labels.getSupport}
 									</span>
 								)}
@@ -1702,7 +1790,7 @@ export const BotChatMessageContent = ({
 											inputRef.current.focus();
 										}
 									}}
-									className=""
+									className={onNativeEscalate ? "docsbot-helpdesk-action-secondary" : ""}
 								>
 									<span dir="auto">
 										{payload.responses?.no ||
@@ -1732,9 +1820,8 @@ export const BotChatMessageContent = ({
 					(payload.sources && payload.sources.length == 0)) &&
 				(payload.sources || payload.couldAnswer === false)) ||
 			(shouldShowErrorSupportButton(payload) &&
-				(supportLink ||
-					(supportCallback &&
-						typeof supportCallback === 'function'))) ? (
+				(onNativeEscalate ? !nativeHandoff && !supportResolved :
+					supportLink || typeof supportCallback === 'function')) ? (
 				<div
 					className={clsx(
 						'docbot-chat-bot-message-rate',
@@ -1743,9 +1830,11 @@ export const BotChatMessageContent = ({
 				>
 					<button
 						type="button"
-						onClick={(e) =>
-							runSupportCallback(e, chatHistory || [])
-						}
+						onClick={(e) => {
+							if (onNativeEscalate &&
+								onLeadCollectRequest?.({ history: chatHistory || [], nativePromptId: payload.id })) return;
+							runSupportCallback(e, chatHistory || []);
+						}}
 						disabled={isSupportLoading}
 						className="docsbot-support-button"
 					>
@@ -1755,6 +1844,7 @@ export const BotChatMessageContent = ({
 							<span dir="auto">{labels.getSupport}</span>
 						)}
 					</button>
+					{onNativeEscalate && supportError && <div role="alert" className="docsbot-helpdesk-inline-error">{labels.helpdeskError}</div>}
 				</div>
 			) : null}
 		</>

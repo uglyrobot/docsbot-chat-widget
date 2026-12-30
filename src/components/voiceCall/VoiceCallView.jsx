@@ -34,6 +34,8 @@ import voiceToolWorkingSrc from '../../assets/audio/voiceToolWorkingSrc.mjs';
 import voiceToolSearchingSrc from '../../assets/audio/voiceToolSearchingSrc.mjs';
 import { isVoiceSearchToolName } from './voiceOrbPresentation.mjs';
 import { BotChatMessage } from '../botChatMessage/BotChatMessage';
+import { SupportAvatar } from '../chatbot/SupportAvatar';
+import { FormattedReply } from '../chatbot/FormattedReply';
 import { Options } from '../options/Options';
 import { UserChatMessage } from '../userChatMessage/UserChatMessage';
 import { VoiceOrb } from './VoiceOrb';
@@ -100,7 +102,8 @@ function renderMessageBody(
 		onEndVoiceCall,
 		onSendVoiceUserText,
 		leadCollectMode,
-		onLeadCollectRequest
+		onLeadCollectRequest,
+		support
 	}
 ) {
 	if (message.variant === 'user') {
@@ -113,6 +116,20 @@ function renderMessageBody(
 				messageBoxRef={{ current: null }}
 				consecutive={false}
 			/>
+		);
+	}
+
+	if (message.type === 'helpdesk_reply') {
+		return (
+			<div className="docsbot-helpdesk-row">
+				<div className="docsbot-helpdesk-author">
+					<SupportAvatar name={message.authorName} photo={message.authorPhoto} />
+					<small dir="auto">{message.authorName}</small>
+				</div>
+				<div className="docsbot-helpdesk-body">
+					<div className="docsbot-helpdesk-reply"><FormattedReply text={message.message} /></div>
+				</div>
+			</div>
 		);
 	}
 
@@ -129,6 +146,7 @@ function renderMessageBody(
 				onSendVoiceUserText={onSendVoiceUserText}
 				leadCollectMode={leadCollectMode}
 				onLeadCollectRequest={onLeadCollectRequest}
+				{...support}
 			/>
 			{message.options ? <Options options={message.options} /> : null}
 		</>
@@ -202,6 +220,9 @@ export function VoiceCallView({
 	isTidyCalScriptReady,
 	leadCollectMode,
 	onLeadCollectRequest,
+	onPrepareCall,
+	onUnavailable,
+	support,
 	onExit
 }) {
 	const remoteAudioRef = useRef(null);
@@ -440,11 +461,31 @@ export function VoiceCallView({
 			referrer:
 				typeof window !== 'undefined' ? window.location.href : undefined
 		});
+		let prepared = null;
+		if (onPrepareCall) {
+			// The help desk issues the conversation that this call belongs to.
+			try {
+				prepared = await onPrepareCall();
+			} catch {
+				if (attempt !== attemptRef.current) return;
+				setErrorDetail(labels.voiceCallError);
+				const next = {
+					...voiceStateRef.current,
+					status: VOICE_CALL_STATUS.ERROR,
+					error: true
+				};
+				voiceStateRef.current = next;
+				setVoiceState(next);
+				return;
+			}
+			if (attempt !== attemptRef.current) return;
+		}
 		const session = new DocsBotVoiceCallSession({
 			apiBase,
 			teamId,
 			botId,
-			conversationId,
+			conversationId: prepared?.conversationId || conversationId,
+			helpdeskToken: prepared?.token,
 			authToken: signature,
 			metadata,
 			remoteAudio: remoteAudioRef.current,
@@ -522,6 +563,11 @@ export function VoiceCallView({
 		} catch (error) {
 			if (attempt !== attemptRef.current || error?.name === 'AbortError')
 				return;
+			if (error?.code === 'HELPDESK_AI_PAUSED') {
+				// A person took over since the page last checked. Show the chat.
+				onUnavailable?.();
+				return;
+			}
 			if (process.env.NODE_ENV !== 'production') {
 				console.warn(
 					'DOCSBOT: voice call failed before WebRTC connected',
@@ -546,6 +592,8 @@ export function VoiceCallView({
 		identify,
 		labels,
 		onConversationId,
+		onPrepareCall,
+		onUnavailable,
 		signature,
 		teamId
 	]);
@@ -734,7 +782,8 @@ export function VoiceCallView({
 		onEndVoiceCall: leaveCall,
 		onSendVoiceUserText: sendVoiceUserText,
 		leadCollectMode,
-		onLeadCollectRequest
+		onLeadCollectRequest,
+		support
 	};
 
 	// Connection-time failures never settled — keep the large centered orb.

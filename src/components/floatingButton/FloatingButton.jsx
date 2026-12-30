@@ -11,6 +11,7 @@ import {
 import { useConfig } from "../configContext/ConfigContext"
 import { decideBrandForeground, decideTextColor } from "../../utils/colors"
 import clsx from "clsx"
+import { useSupportUnread } from "./useSupportUnread"
 
 export const FloatingButton = ({
   isOpen,
@@ -35,9 +36,10 @@ export const FloatingButton = ({
 
   const primaryColor = color || "#1292EE";
 
+  const unread = useSupportUnread(isOpen)
   const buttonLabel = isOpen
     ? labels?.close || "Close"
-    : labels?.floatingButton || "Help"
+    : (labels?.floatingButton || "Help") + (unread ? ` · ${labels?.helpdeskTeam || "Support team"} (${unread})` : "")
 
   return (
     <button
@@ -74,6 +76,7 @@ export const FloatingButton = ({
             : <img src={icon} alt="" className="floating-button-icon--open" /> }
           <FontAwesomeIcon size="xl" icon={faXmark} className="floating-button-icon--close" />
         </div>
+      {unread > 0 && <span className="docsbot-support-unread" aria-hidden="true">{unread > 9 ? "9+" : unread}</span>}
       {showButtonLabel ? (
         <span className="floating-button-label">{labels.floatingButton}</span>
       ) : null}

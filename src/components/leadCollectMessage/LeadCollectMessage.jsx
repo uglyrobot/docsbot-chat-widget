@@ -1,3 +1,4 @@
+import { revealWidgetControl } from '../../utils/revealWidgetControl.mjs';
 import { useEffect, useState, useRef } from 'react';
 import { useConfig } from '../configContext/ConfigContext';
 
@@ -11,8 +12,19 @@ export const LeadCollectMessage = ({
 	const [leadFormValues, setLeadFormValues] = useState({});
 	const [touchedFieldKeys, setTouchedFieldKeys] = useState({});
 	const [hasSubmitted, setHasSubmitted] = useState(false);
+	const [saving, setSaving] = useState(false);
+	const [failed, setFailed] = useState(false);
 	const [isWide, setIsWide] = useState(false);
 	const leadMessageRef = useRef(null);
+
+	// The form mounts after its prompt; make its controls reachable in short chats.
+	useEffect(() => {
+		const frame = requestAnimationFrame(() => {
+			const form = leadMessageRef.current;
+			revealWidgetControl(form?.closest('.docsbot-chat-message-container'), form);
+		});
+		return () => cancelAnimationFrame(frame);
+	}, []);
 
 	// Observe the container's own width to toggle 2-column layout
 	useEffect(() => {
@@ -66,8 +78,9 @@ export const LeadCollectMessage = ({
 						<form
 							className="space-y-4 w-full"
 							onInvalid={() => setHasSubmitted(true)}
-							onSubmit={(event) => {
+							onSubmit={async (event) => {
 								event.preventDefault();
+								if (saving) return;
 								setHasSubmitted(true);
 								if (
 									event.currentTarget.reportValidity &&
@@ -91,7 +104,15 @@ export const LeadCollectMessage = ({
 								});
 
 								if (typeof onLeadCollectSubmit === 'function') {
-									onLeadCollectSubmit({ metadata }, event);
+									setSaving(true);
+									setFailed(false);
+									try {
+										if (await onLeadCollectSubmit({ metadata }, event) === false) setFailed(true);
+									} catch {
+										setFailed(true);
+									} finally {
+										setSaving(false);
+									}
 								}
 							}}
 						>
@@ -106,7 +127,7 @@ export const LeadCollectMessage = ({
 									`Field ${index + 1}`;
 								const inputType = field.type || 'text';
 								const fieldValue = leadFormValues[field.key || fieldKey] || '';
-								const isLocked = Boolean(field.isPrefilled);
+								const isLocked = saving || Boolean(field.isPrefilled);
 								const isFieldTouched =
 									hasSubmitted || touchedFieldKeys[fieldKey];
 								const isMissingRequired =
@@ -264,6 +285,7 @@ export const LeadCollectMessage = ({
 													<select
 														{...sharedProps}
 														className={`${sharedProps.className} appearance-none pr-10`}
+																title={(field.options || []).map(option => typeof option === 'string' ? {value:option,label:option} : option).find(option => String(option.value) === String(fieldValue))?.label || field.placeholder || undefined}
 														style={{
 															backgroundImage:
 																"url(\"data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='M5 7.5L10 12.5L15 7.5' stroke='%23475569' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E\")",
@@ -341,9 +363,13 @@ export const LeadCollectMessage = ({
 								);
 							})}
 							</div>
+								{failed && <div role="alert" className="docsbot-helpdesk-inline-error">{labels.helpdeskError}</div>}
 								<div className="flex items-center justify-end gap-3 pt-2">
+									{payload.leadForm.cancellable && <button type="button" disabled={saving}
+										className="docsbot-helpdesk-cancel rounded-md px-4 py-2 text-sm font-semibold"
+										onClick={() => onLeadCollectCancel?.(payload)}>{labels.cancel}</button>}
 									<button
-										type="submit"
+										type="submit" disabled={saving}
 										className="rounded-md px-4 py-2 text-sm font-semibold shadow-sm transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-blue-300"
 										style={{
 											backgroundColor:

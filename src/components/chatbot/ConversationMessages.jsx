@@ -1,10 +1,34 @@
-import { createRef, memo, useEffect, useState } from 'react';
+import { createRef, Fragment, memo, useEffect, useState } from 'react';
 import { BotChatMessageContent } from '../botChatMessage/BotChatMessage';
 import { LeadCollectMessage } from '../leadCollectMessage/LeadCollectMessage';
 import { Options } from '../options/Options';
 import { UserChatMessage } from '../userChatMessage/UserChatMessage';
 import { useChatbot } from '../chatbotContext/ChatbotContext';
 import { getVisibleMessageKeys } from '../../utils/chatbotMessageState.mjs';
+import { SupportAvatar, SupportTeam } from './SupportAvatar';
+import { FormattedReply } from './FormattedReply';
+
+// Several replies in a row read as one turn: one avatar, and one time at the end.
+const sameTurn = (a, b) => a?.type === 'helpdesk_reply' && b?.type === 'helpdesk_reply' &&
+	a.authorName === b.authorName && Math.abs(b.timestamp - a.timestamp) < 300000;
+const shortTime = value => {
+	const date = new Date(value);
+	return date.toDateString() === new Date().toDateString()
+		? date.toLocaleTimeString(undefined, { timeStyle: 'short' })
+		: date.toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' });
+};
+const SupportEvent = ({ children }) => (
+	<div className="docsbot-helpdesk-event">
+		<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.4" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d="m5 13 4.5 4.5L19 7" /></svg>
+		<span>{children}</span>
+	</div>
+);
+
+// "Maya, Omar and Priya" in the visitor's own language.
+const listNames = people => {
+	const names = people.map(person => person.name);
+	try { return new Intl.ListFormat(document.documentElement.lang || undefined, { type: 'conjunction' }).format(names); } catch { return names.join(', '); }
+};
 
 const UserMessage = memo(UserChatMessage);
 
@@ -58,8 +82,32 @@ const BotMessage = memo(function BotMessage({
 	isLast,
 	conversationId,
 	onLeadCollectSubmit,
+	onHelpdeskDownload,
+	AttachmentList,
+	helpdeskLabels,
+	onLeadCollectCancel,
+	continues,
+	continued,
 	...props
 }) {
+	// Human replies have simple formatting and links. Don't run bot markdown, ratings or UI actions.
+	if (message.type === 'helpdesk_reply') return (
+		<div ref={props.messageBoxRef} className="docsbot-helpdesk-row" data-continues={continues || undefined}>
+			<div className="docsbot-helpdesk-author">
+				<SupportAvatar name={message.authorName} photo={message.authorPhoto} />
+				<small dir="auto">{message.authorName || helpdeskLabels.helpdeskTeam}</small>
+			</div>
+			<div className="docsbot-helpdesk-body">
+			<div className="docsbot-helpdesk-reply">
+			{message.message && <FormattedReply text={message.message} />}
+			{AttachmentList && message.helpdeskAttachments?.length > 0 && (
+				<AttachmentList files={message.helpdeskAttachments} conversationId={conversationId} onDownload={onHelpdeskDownload} labels={helpdeskLabels} />
+			)}
+			</div>
+			{!continued && Number.isFinite(message.timestamp) && <time dateTime={new Date(message.timestamp).toISOString()}>{shortTime(message.timestamp)}</time>}
+			</div>
+		</div>
+	);
 	const Content =
 		message.type === 'lead_collect' ? LeadPrompt : BotChatMessageContent;
 	return (
@@ -71,7 +119,11 @@ const BotMessage = memo(function BotMessage({
 				onLeadCollectSubmit={(data, event) =>
 					onLeadCollectSubmit(message, data, event)
 				}
+				onLeadCollectCancel={() => onLeadCollectCancel?.(message)}
 			/>
+			{AttachmentList && message.helpdeskAttachments?.length > 0 && (
+				<AttachmentList files={message.helpdeskAttachments} conversationId={conversationId} onDownload={onHelpdeskDownload} labels={helpdeskLabels} />
+			)}
 			{message.options && <Options options={message.options} />}
 		</div>
 	);
@@ -83,6 +135,11 @@ export const ConversationMessages = memo(function ConversationMessages({
 	messagesRefs,
 	getStoredConversationId,
 	uiActionsPending,
+	staffTypingName,
+	staffPhoto,
+	supportSent,
+	supportReturnedAfter,
+	supportWaiting,
 	...botProps
 }) {
 	const {
@@ -105,24 +162,33 @@ export const ConversationMessages = memo(function ConversationMessages({
 	// Older messages may lack their own ID. Only read storage when needed,
 	// and reuse the result (including null) for the rest of this render.
 	let storedConversationId;
-	return keys.map((key, index) => {
+	const last = messages[keys.at(-1)];
+	const rows = keys.map((key, index) => {
 		const message = messages[key];
 		const previous = index > 0 ? messages[keys[index - 1]] : null;
 		if (message.id && !messagesRefs.current[message.id]) {
 			messagesRefs.current[message.id] = createRef();
 		}
 		const messageBoxRef = messagesRefs.current[message.id];
+		const returned = key === supportReturnedAfter && <SupportEvent>{botProps.helpdeskLabels.helpdeskReturned}</SupportEvent>;
 		if (message.variant !== 'chatbot') {
 			return (
+				<Fragment key={key}>
 				<UserMessage
-					key={key}
 					loading={message.loading}
-					message={message.message}
+					message={message.message || (message.helpdeskAttachments?.length ? botProps.helpdeskLabels.helpdeskAttach : '')}
 					imageUrls={message.imageUrls}
 					audio={message.audio}
 					messageBoxRef={messageBoxRef}
 					consecutive={previous?.variant === 'user'}
 				/>
+				{botProps.AttachmentList && message.helpdeskAttachments?.length > 0 && (
+					<div className="docsbot-helpdesk-sent">
+						<botProps.AttachmentList files={message.helpdeskAttachments} conversationId={message.conversationId} onDownload={botProps.onHelpdeskDownload} labels={botProps.helpdeskLabels} />
+					</div>
+				)}
+				{returned}
+				</Fragment>
 			);
 		}
 
@@ -130,10 +196,12 @@ export const ConversationMessages = memo(function ConversationMessages({
 			storedConversationId = getStoredConversationId();
 		}
 		return (
+			<Fragment key={key}>
 			<BotMessage
 				{...botProps}
-				key={key}
 				message={message}
+				continues={sameTurn(previous, message)}
+				continued={sameTurn(message, messages[keys[index + 1]])}
 				isLast={index === keys.length - 1}
 				firstBotMessage={key === firstBotKey}
 				repeatedBotMessage={previous?.variant === 'chatbot'}
@@ -145,6 +213,28 @@ export const ConversationMessages = memo(function ConversationMessages({
 				messageBoxRef={messageBoxRef}
 				uiActionsPending={pending}
 			/>
+			{returned}
+			</Fragment>
 		);
 	});
+	return (
+		<>
+			{rows}
+			{supportWaiting && botProps.supportTeam?.length > 0 && <div className="docsbot-helpdesk-intro">
+				<SupportTeam people={botProps.supportTeam} />
+				<strong dir="auto">{listNames(botProps.supportTeam)}</strong>
+			</div>}
+			{supportSent && <SupportEvent>{botProps.helpdeskLabels.ticketSubmitted}</SupportEvent>}
+			{staffTypingName && (
+				<div className="docsbot-helpdesk-row" aria-hidden="true"
+					data-continues={(last?.type === 'helpdesk_reply' && last.authorName === staffTypingName) || undefined}>
+					<div className="docsbot-helpdesk-author">
+						<SupportAvatar name={staffTypingName} photo={staffPhoto} />
+						<small dir="auto">{staffTypingName}</small>
+					</div>
+					<div className="docsbot-helpdesk-reply docsbot-helpdesk-dots"><i /><i /><i /></div>
+				</div>
+			)}
+		</>
+	);
 });

@@ -6,6 +6,11 @@
 	position: relative;
 	padding: $spacing-lg $spacing-lg $spacing-xl;
 
+	&[tabindex="0"]:focus-visible {
+		outline: 2px solid currentColor;
+		outline-offset: -3px;
+	}
+
 	> div:not(:first-child) {
 		margin-top: $spacing-md;
 	}

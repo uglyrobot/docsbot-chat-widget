@@ -115,6 +115,18 @@ data: ${JSON.stringify({
 }
 
 export async function installWidgetMocks(page, widgetConfig = mockWidgetConfig) {
+  // A production build normally loads chunks from the CDN. Keep the test
+  // isolated and use the exact split chunks from this checkout.
+  await page.route("https://widget.docsbot.ai/**", async (route) => {
+    const name = new URL(route.request().url()).pathname.slice(1);
+    // The demo already bootstraps /chat.js locally. A second bootstrap from
+    // HtmlWebpackPlugin would replace the singleton that owns the React root.
+    if (name === "chat.js") return route.fulfill({ body: "", contentType: "text/javascript" });
+    if (!/^[a-z0-9_.-]+\.js$/i.test(name)) return route.abort();
+    return route.fulfill({ path: `build/${name}`, contentType: "text/javascript; charset=utf-8" });
+  });
+  // Most widget tests exercise HTTP fallback; realtime-specific tests override this.
+  await page.route("https://api.docsbot.ai/teams/**/conversations/**/helpdesk/realtime", (route) => route.fulfill({json:{enabled:false}}));
   await page.route(/(?:docsbot\.ai\/api|localhost:3000\/api)\/widget\//, async (route) => {
     await route.fulfill({
       status: 200,
