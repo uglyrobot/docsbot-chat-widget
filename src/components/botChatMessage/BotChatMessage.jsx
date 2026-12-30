@@ -1684,7 +1684,7 @@ export const BotChatMessageContent = ({
 									</span>
 								</div>
 							)}
-							{nativeTicket && onNativeEscalate && (
+							{nativeTicket && onNativeEscalate && !payload.voiceCall && (
 								<label className="docsbot-helpdesk-details">{labels.helpdeskDetails}
 									<textarea rows={2} maxLength={2000} defaultValue={supportDetails.current}
 										disabled={isSupportLoading} dir="auto"
@@ -1705,7 +1705,8 @@ export const BotChatMessageContent = ({
 								onClick={(e) => {
 									let history = chatHistory || [];
 									if (payload.voiceCall) {
-										setVoiceEscalationResolved(true);
+										// The help desk can fail and be tried again from the chat.
+										if (!onNativeEscalate) setVoiceEscalationResolved(true);
 										const finalized = onEndVoiceCall?.();
 										if (Array.isArray(finalized)) {
 											history = finalized;
@@ -1719,6 +1720,7 @@ export const BotChatMessageContent = ({
 												'function' &&
 											onLeadCollectRequest({
 												nativePromptId: onNativeEscalate ? payload.id : undefined,
+												voiceCall: payload.voiceCall && Boolean(onEndVoiceCall),
 												history
 											});
 										if (didOpen) {

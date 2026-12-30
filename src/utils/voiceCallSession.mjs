@@ -89,6 +89,7 @@ export function buildVoiceWebrtcRequest({
 	teamId,
 	botId,
 	conversationId,
+	helpdeskToken,
 	authToken,
 	metadata,
 	sdp
@@ -96,6 +97,9 @@ export function buildVoiceWebrtcRequest({
 	const headers = { 'Content-Type': 'application/sdp' };
 	if (conversationId) {
 		headers['X-DocsBot-Conversation-Id'] = conversationId;
+	}
+	if (helpdeskToken) {
+		headers['X-Helpdesk-Token'] = helpdeskToken;
 	}
 	if (authToken) {
 		headers.Authorization = `Bearer ${authToken}`;
@@ -267,12 +271,15 @@ async function readVoiceError(response) {
 	try {
 		const body = await response.json();
 		if (typeof body?.error === 'string' && body.error.trim()) {
-			return body.error.trim();
+			return {
+				message: body.error.trim(),
+				code: typeof body.code === 'string' ? body.code : ''
+			};
 		}
 	} catch {
 		// Non-JSON proxy errors intentionally fall through to the safe fallback.
 	}
-	return 'Could not start voice conversation.';
+	return { message: 'Could not start voice conversation.', code: '' };
 }
 
 function defaultFetchImpl(url, options) {
@@ -285,6 +292,7 @@ export class DocsBotVoiceCallSession {
 		teamId,
 		botId,
 		conversationId,
+		helpdeskToken,
 		authToken,
 		metadata,
 		remoteAudio,
@@ -305,6 +313,7 @@ export class DocsBotVoiceCallSession {
 			teamId,
 			botId,
 			conversationId,
+			helpdeskToken,
 			authToken,
 			metadata
 		};
@@ -557,12 +566,11 @@ export class DocsBotVoiceCallSession {
 				{ signal, timeoutMs: this.setupTimeoutMs }
 			);
 			if (!response.ok) {
-				throw new VoiceCallSessionError(
-					await readVoiceError(response),
-					{
-						status: response.status
-					}
-				);
+				const { message, code } = await readVoiceError(response);
+				throw new VoiceCallSessionError(message, {
+					status: response.status,
+					code
+				});
 			}
 
 			const answerSdp = await response.text();

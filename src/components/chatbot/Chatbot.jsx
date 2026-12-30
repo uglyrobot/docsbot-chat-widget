@@ -543,8 +543,8 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		typeof navigator !== 'undefined' &&
 		Boolean(navigator.mediaDevices?.getUserMedia) &&
 		typeof window.MediaRecorder !== 'undefined';
-	const hasProtectedVoiceConversation = () => Boolean(helpdeskSessionRef.current || isNativeConversationId(getStoredConversationId()));
-	const isVoiceAgentCallAvailable = useVoiceAgent === true && !restoredHelpdesk && !helpdeskSession && !helpdeskSessionInvalid;
+	// People reply by text, so calls wait until AI is answering again.
+	const isVoiceAgentCallAvailable = useVoiceAgent === true && !liveSupport && !movedToEmail && !helpdeskSessionInvalid;
 	const showAudioRecordButton =
 		isAudioUploadEnabled && !isRecordingAudio && chatInput === '';
 	// Voice start control lives in the send slot (orb). Swap to send as soon
@@ -1180,16 +1180,20 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 			metadata: { ...mergeIdentifyMetadata(identify), ...supportContactRef.current },
 			leadCollect, collected: leadCollected, labels, rejectedEmail: rejectedEmailRef.current, emailReplies: supportEmails
 		}) : null;
-		if (!supportFields && (leadCollect?.mode !== 'before_escalation' || leadCollected)) return false;
-
-		const leadMessage = buildLeadFormMessage('before_escalation', supportFields);
-		if (!leadMessage) return false;
-
 		const history =
 			data?.history ||
 			chatHistoryRef.current ||
 			state.chatHistory ||
 			[];
+		const leadMessage = !supportFields && (leadCollect?.mode !== 'before_escalation' || leadCollected)
+			? null : buildLeadFormMessage('before_escalation', supportFields);
+		if (!leadMessage) {
+			if (!data?.voiceCall || !data.nativePromptId) return false;
+			// The call view is closing. The same message in the chat sends the
+			// request, so its progress and any error stay on screen.
+			setPendingLeadCapture({ type: 'support', history, nativePromptId: data.nativePromptId, trigger: true });
+			return true;
+		}
 		setPendingLeadCapture({
 			type: 'support',
 			history,
@@ -1213,7 +1217,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 
 	const captureLead = async (metadata, fields, nativeHandoff = false) => {
 		let session;
-		try { session = helpdeskActive && pendingLeadCapture?.type !== 'before_voice_call' ? await ensureHelpdeskSession() : null; } catch { return; }
+		try { session = helpdeskActive ? await ensureHelpdeskSession() : null; } catch { return; }
 		const conversationId = session?.conversationId || getConversationId();
 		const apiBase = apiBaseUrl;
 		const apiUrl = `${apiBase}/teams/${teamId}/bots/${botId}/conversations/${conversationId}/lead`;
@@ -2159,7 +2163,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	const pendingVoiceAfterLeadRef = useRef(false);
 
 	const startVoiceCall = () => {
-		if (!isVoiceAgentCallAvailable || hasProtectedVoiceConversation() || isFetching || isLeadFormVisible) {
+		if (!isVoiceAgentCallAvailable || isFetching || isLeadFormVisible) {
 			return false;
 		}
 		if (isVoiceCallView || voiceStartRequestedRef.current) {
@@ -2200,7 +2204,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 			voiceToolWorkingSrc,
 			voiceToolSearchingSrc
 		]);
-		const conversationId = getConversationId();
+		const conversationId = helpdeskActive ? getStoredConversationId() : getConversationId();
 		setVoiceConversationId(conversationId);
 		dispatch({ type: 'start_voice_history' });
 		voiceHistoryItemIndicesRef.current = {};
@@ -2220,6 +2224,22 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		setIsVoiceCallView(true);
 		return true;
 	};
+
+	const prepareVoiceCall = async () => {
+		const session = await ensureHelpdeskSession();
+		const conversationId = session?.conversationId || getConversationId();
+		setVoiceConversationId(conversationId);
+		return { conversationId, token: session?.token };
+	};
+	const leaveUnavailableVoiceCall = () => {
+		setIsVoiceCallView(false);
+		const session = getHelpdeskSession();
+		if (session) void refreshHelpdesk(session).catch(() => setHelpdeskError(true));
+	};
+	useEffect(() => {
+		// Someone took over during the call. Their replies are in the chat.
+		if (liveSupport || movedToEmail) setIsVoiceCallView(false);
+	}, [liveSupport, movedToEmail]);
 
 	const endVoiceCallView = () => {
 		if (voiceCallActiveRef.current) {
@@ -4014,6 +4034,15 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 							onLeadCollectRequest={
 								requestLeadCollectForEscalation
 							}
+							onPrepareCall={helpdeskActive ? prepareVoiceCall : undefined}
+							onUnavailable={leaveUnavailableVoiceCall}
+							support={helpdeskEnabled && getHelpdeskSession() ? {
+								onNativeEscalate: messageNativeEscalate,
+								onCheckSupport: messageSupportCheck,
+								nativeTicket: helpdesk?.mode === 'ticket' || supportMode === 'ticket',
+								supportMode: helpdesk?.mode === 'live' ? supportMode : null,
+								supportTeam, supportEmails
+							} : undefined}
 							onExit={endVoiceCallView}
 						/>
 					) : (
