@@ -57,6 +57,7 @@ function resolveEffectiveBrowserLocale(options) {
 export function ConfigProvider(props = {}) {
   const { id, supportCallback, customButtonCallback, identify, options, signature, children, registerOptionsUpdater } = props;
   const [config, setConfig] = useState(null);
+  const dashboardAllowsInlineMedia = useRef(false);
   // Imperative actions may run before React commits an accepted option patch.
   // Retain label overrides immediately so even an older callback reads them.
   const runtimeLabelOverrides = useRef({});
@@ -202,6 +203,7 @@ export function ConfigProvider(props = {}) {
           { localDev }
         );
 
+        dashboardAllowsInlineMedia.current = data.inlineMediaSourcePlayer === true;
         setConfig({
           ...data,
           teamId,
@@ -255,9 +257,12 @@ export function ConfigProvider(props = {}) {
   if (!config) return null;
 
   const effectiveTheme = resolveWidgetTheme(config.theme, systemPrefersDark);
+  // Mount and updateOptions may disable playback locally, but cannot bypass the dashboard opt-out.
+  const inlineMediaSourcePlayer =
+    dashboardAllowsInlineMedia.current && config.inlineMediaSourcePlayer === true;
 
   return (
-    <ConfigContext.Provider value={{ ...config, effectiveTheme, updateIdentity, getCurrentLabels }}>
+    <ConfigContext.Provider value={{ ...config, inlineMediaSourcePlayer, effectiveTheme, updateIdentity, getCurrentLabels }}>
       {children}
     </ConfigContext.Provider>
   );

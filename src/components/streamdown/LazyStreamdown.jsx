@@ -1,9 +1,13 @@
-import React, { lazy, useMemo } from 'react';
+import React, { Children, isValidElement, lazy, useId, useMemo, useState } from 'react';
+import { getSourceInlineMedia } from '../../utils/sourceMedia.mjs';
+import { FontAwesomeIcon } from '@fortawesome/react-fontawesome';
+import { faPlay, faChevronUp } from '@fortawesome/free-solid-svg-icons';
 import { remarkHideOpenUiCode } from '../../utils/openuiMarkdown.mjs';
 import { useConfig } from '../configContext/ConfigContext';
 
 /** Hosts always treated as safe when link safety is on (apex + subdomains via isAllowedHost). */
 const LINK_SAFETY_ALWAYS_ALLOWED_HOSTS = ['stripe.com'];
+const EMPTY_DOMAINS = [];
 
 const getHostname = (value) => {
 	if (!value) return null;
@@ -42,6 +46,42 @@ const isSafeLink = (url, allowedHosts) => {
 
 	return isAllowedHost(resolvedUrl.hostname, allowedHosts);
 };
+
+function AnswerVideo({ media, title }) {
+	const [open, setOpen] = useState(false);
+	const playerId = useId();
+	return (
+		<div className="docsbot-answer-video">
+			<button type="button" className="docsbot-answer-video-button" aria-expanded={open}
+				aria-controls={playerId} aria-label={title} onClick={() => setOpen(value => !value)}>
+				<FontAwesomeIcon icon={open ? faChevronUp : faPlay} aria-hidden="true" />
+			</button>
+			<div id={playerId} hidden={!open}>
+				{open && <iframe
+					className={media.portrait ? 'docsbot-answer-video-portrait' : undefined}
+					src={media.src}
+					title={title}
+					allow="encrypted-media; fullscreen; picture-in-picture"
+					referrerPolicy="strict-origin-when-cross-origin"
+					allowFullScreen
+				/>}
+			</div>
+		</div>
+	);
+}
+
+function answerVideoParagraph(node, children, checkLink) {
+	// Require a paragraph containing just one ordinary Markdown link. Keep the built-in
+	// anchor, including its link safety checks, intact as a fallback.
+	if (node?.children?.length !== 1 || node.children[0].tagName !== 'a') return null;
+	const [link] = Children.toArray(children);
+	const href = link?.props?.href;
+	if (!isValidElement(link) || typeof href !== 'string' || !checkLink(href)) return null;
+	const media = getSourceInlineMedia({ type: 'url', url: href });
+	if (!media?.embedded) return null;
+	const title = node.children[0].children?.map(child => child.value || '').join('').trim() || new URL(href).hostname;
+	return <AnswerVideo key={media.src} media={media} title={title} />;
+}
 
 export const LazyStreamdown = lazy(async () => {
 	const [
@@ -104,11 +144,12 @@ export const LazyStreamdown = lazy(async () => {
 
 	const StreamdownWithPlugins = ({
 		children,
-		allowedDomains = [],
+		allowedDomains = EMPTY_DOMAINS,
 		linkSafetyEnabled = false,
+		allowAnswerVideo = false,
 		...props
 	}) => {
-		const { effectiveTheme, labels } = useConfig();
+		const { effectiveTheme, labels, inlineMediaSourcePlayer } = useConfig();
 		const guardedRemarkPlugins = useMemo(
 			() => [...remarkPlugins, [remarkHideOpenUiCode, { label: labels.uiUnavailable }]],
 			[labels.uiUnavailable]
@@ -123,13 +164,13 @@ export const LazyStreamdown = lazy(async () => {
 			[effectiveTheme]
 		);
 		const currentHost = window.location.hostname.toLowerCase();
-		const normalizedAllowedHosts = [
+		const normalizedAllowedHosts = useMemo(() => [
 			currentHost,
 			...LINK_SAFETY_ALWAYS_ALLOWED_HOSTS,
 			...allowedDomains
 				.map(getHostname)
 				.filter((domain) => Boolean(domain))
-		];
+		], [currentHost, allowedDomains]);
 
 		const linkSafety = {
 			enabled: linkSafetyEnabled,
@@ -139,10 +180,21 @@ export const LazyStreamdown = lazy(async () => {
 					: false
 		};
 
+		// Never replace Streamdown's anchors. Only add an opt-in player beside a safe link.
+		const videoComponents = useMemo(() => allowAnswerVideo && inlineMediaSourcePlayer === true ? {
+			p: ({ node, children: paragraph, ...pProps }) => (
+				<>
+					<p {...pProps}>{paragraph}</p>
+					{answerVideoParagraph(node, paragraph, url => !linkSafetyEnabled || isSafeLink(url, normalizedAllowedHosts))}
+				</>
+			)
+		} : undefined, [allowAnswerVideo, inlineMediaSourcePlayer, linkSafetyEnabled, normalizedAllowedHosts]);
+
 		return (
 			<Streamdown
 				{...props}
 				linkSafety={linkSafety}
+				components={videoComponents}
 				plugins={{
 					code,
 					mermaid,

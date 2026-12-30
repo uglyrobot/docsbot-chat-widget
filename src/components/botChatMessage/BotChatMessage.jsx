@@ -1036,6 +1036,7 @@ export const BotChatMessageContent = ({
 					className="docsbot-streamdown"
 					allowedDomains={allowedDomains}
 					linkSafetyEnabled={linkSafetyEnabled}
+					allowAnswerVideo={!payload.streaming && !payload.loading}
 					mode={payload.streaming ? undefined : 'static'}
 					isAnimating={Boolean(payload.streaming)}
 				>
