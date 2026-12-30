@@ -11,6 +11,7 @@ export const defaultLabels = {
   helpdeskAway: "We’re away right now. Leave a message and we’ll reply here.",
   helpdeskDetails: "More details (optional)",
   helpdeskReturn: "We’ll reply here in this chat, not by email.",
+  helpdeskReturnEmail: "We’ll reply here, and by email if you’ve left.",
   helpdeskName: "Your name",
   helpdeskEmailHint: "Move this chat to your inbox",
   helpdeskResumeHint: "The AI will answer your messages again",

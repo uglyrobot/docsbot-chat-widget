@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "ขณะนี้เราไม่อยู่ ฝากข้อความไว้แล้วเราจะตอบที่นี่",
     "helpdeskDetails": "รายละเอียดเพิ่มเติม (ไม่บังคับ)",
     "helpdeskReturn": "เราจะตอบกลับในแชทนี้ ไม่ใช่ทางอีเมล",
+    "helpdeskReturnEmail": "เราจะตอบกลับที่นี่ และทางอีเมลหากคุณออกไปแล้ว",
     "helpdeskName": "ชื่อของคุณ",
     "helpdeskEmailHint": "ย้ายแชทนี้ไปยังอีเมลของคุณ",
     "helpdeskResumeHint": "AI จะกลับมาตอบข้อความของคุณอีกครั้ง",

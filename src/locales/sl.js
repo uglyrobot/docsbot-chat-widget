@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "Trenutno nismo na voljo. Pustite sporočilo in odgovorili bomo tukaj.",
     "helpdeskDetails": "Več podrobnosti (izbirno)",
     "helpdeskReturn": "Odgovorili bomo tukaj v klepetu, ne po e-pošti.",
+    "helpdeskReturnEmail": "Odgovorili bomo tukaj, če odidete, pa tudi po e-pošti.",
     "helpdeskName": "Vaše ime",
     "helpdeskEmailHint": "Premaknite ta klepet v svojo e-pošto",
     "helpdeskResumeHint": "Na vaša sporočila bo znova odgovarjala UI",

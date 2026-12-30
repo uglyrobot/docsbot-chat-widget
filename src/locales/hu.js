@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "Jelenleg nem vagyunk elérhetők. Hagyjon üzenetet, és itt válaszolunk.",
     "helpdeskDetails": "További részletek (nem kötelező)",
     "helpdeskReturn": "Itt, a csevegésben válaszolunk, nem e-mailben.",
+    "helpdeskReturnEmail": "Itt válaszolunk, és ha már elment, e-mailben is.",
     "helpdeskName": "Az Ön neve",
     "helpdeskEmailHint": "A csevegés áthelyezése az Ön e-mail-fiókjába",
     "helpdeskResumeHint": "Az üzeneteire újra az AI válaszol",

@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "Kami tiada buat masa ini. Tinggalkan mesej dan kami akan membalas di sini.",
     "helpdeskDetails": "Maklumat lanjut (pilihan)",
     "helpdeskReturn": "Kami akan membalas dalam sembang ini, bukan melalui e-mel.",
+    "helpdeskReturnEmail": "Kami akan membalas di sini, dan melalui e-mel jika anda sudah pergi.",
     "helpdeskName": "Nama anda",
     "helpdeskEmailHint": "Pindahkan sembang ini ke e-mel anda",
     "helpdeskResumeHint": "AI akan menjawab mesej anda semula",

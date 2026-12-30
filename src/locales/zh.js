@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "我们现在不在线。请留言，我们会在此回复。",
     "helpdeskDetails": "补充说明（可选）",
     "helpdeskReturn": "我们会在此聊天中回复，不会通过电子邮件回复。",
+    "helpdeskReturnEmail": "我们会在此回复；如果您已离开，也会通过电子邮件回复。",
     "helpdeskName": "您的姓名",
     "helpdeskEmailHint": "将此聊天转到您的邮箱",
     "helpdeskResumeHint": "AI 将重新回复您的消息",

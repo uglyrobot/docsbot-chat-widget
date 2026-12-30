@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "نحن غير متاحين الآن. اترك رسالة وسنرد عليك هنا.",
     "helpdeskDetails": "تفاصيل إضافية (اختياري)",
     "helpdeskReturn": "سنرد هنا في هذه الدردشة، وليس عبر البريد الإلكتروني.",
+    "helpdeskReturnEmail": "سنرد هنا، وعبر البريد الإلكتروني إذا غادرت.",
     "helpdeskName": "اسمك",
     "helpdeskEmailHint": "انقل هذه الدردشة إلى بريدك الإلكتروني",
     "helpdeskResumeHint": "سيعود الذكاء الاصطناعي للرد على رسائلك",

@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "We zijn er nu niet. Laat een bericht achter, dan antwoorden we hier.",
     "helpdeskDetails": "Meer informatie (optioneel)",
     "helpdeskReturn": "We antwoorden hier in de chat, niet per e-mail.",
+    "helpdeskReturnEmail": "We antwoorden hier, en per e-mail als je weg bent.",
     "helpdeskName": "Je naam",
     "helpdeskEmailHint": "Verplaats deze chat naar je e-mail",
     "helpdeskResumeHint": "De AI beantwoordt je berichten weer",

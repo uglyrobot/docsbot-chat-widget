@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "В момента не сме на линия. Оставете съобщение и ще отговорим тук.",
     "helpdeskDetails": "Още подробности (по желание)",
     "helpdeskReturn": "Ще отговорим тук в чата, а не по имейл.",
+    "helpdeskReturnEmail": "Ще отговорим тук, а ако сте излезли — и по имейл.",
     "helpdeskName": "Вашето име",
     "helpdeskEmailHint": "Преместете този чат в имейла си",
     "helpdeskResumeHint": "ИИ отново ще отговаря на съобщенията ви",

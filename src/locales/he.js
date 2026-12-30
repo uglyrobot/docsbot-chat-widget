@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "אנחנו לא זמינים כרגע. השאירו הודעה ונשיב כאן.",
     "helpdeskDetails": "פרטים נוספים (לא חובה)",
     "helpdeskReturn": "נענה כאן בצ׳אט, לא בדוא״ל.",
+    "helpdeskReturnEmail": "נענה כאן, וגם בדוא״ל אם כבר יצאת מהצ׳אט.",
     "helpdeskName": "השם שלך",
     "helpdeskEmailHint": "העברת הצ׳אט לדוא״ל שלך",
     "helpdeskResumeHint": "הבינה המלאכותית תחזור לענות להודעות שלך",

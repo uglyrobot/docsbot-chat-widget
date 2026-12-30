@@ -338,6 +338,7 @@ export const BotChatMessageContent = ({
 	nativeHandoff,
 	supportMode,
 	supportTeam,
+	supportEmails,
 	onCheckSupport,
 	onNativeEscalate
 }) => {
@@ -1679,7 +1680,7 @@ export const BotChatMessageContent = ({
 									<SupportTeam people={supportTeam} status={supportMode && (supportMode === 'live' ? 'online' : 'away')} />
 									<span>
 										<strong>{labels.helpdeskTeam}</strong>
-										<small role="status">{supportMode === 'live' ? labels.helpdeskOnline : supportMode === 'ticket' ? labels.helpdeskAway : nativeTicket ? labels.helpdeskReturn : ''}</small>
+										<small role="status">{supportMode === 'live' ? labels.helpdeskOnline : supportMode === 'ticket' ? labels.helpdeskAway : nativeTicket ? (supportEmails ? labels.helpdeskReturnEmail : labels.helpdeskReturn) : ''}</small>
 									</span>
 								</div>
 							)}

@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "Pašlaik neesam pieejami. Atstājiet ziņu, un mēs atbildēsim šeit.",
     "helpdeskDetails": "Papildu informācija (neobligāti)",
     "helpdeskReturn": "Mēs atbildēsim šeit, tērzēšanā, nevis pa e-pastu.",
+    "helpdeskReturnEmail": "Atbildēsim šeit, bet, ja būsiet prom, arī pa e-pastu.",
     "helpdeskName": "Jūsu vārds",
     "helpdeskEmailHint": "Pārvietot šo tērzēšanu uz jūsu e-pastu",
     "helpdeskResumeHint": "Uz jūsu ziņām atkal atbildēs MI",

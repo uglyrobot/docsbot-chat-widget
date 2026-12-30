@@ -166,8 +166,9 @@ export function HelpdeskControls({ typing, ticket, person, team, replied, labels
 	const offline = ticket.mode === 'ticket';
 	const locked = disabled || busy;
 	const name = person?.authorName;
+	const returning = ticket.emailReplies ? labels.helpdeskReturnEmail : labels.helpdeskReturn;
 	const status = typing ? labels.helpdeskTyping.replace('{name}', typing.name || labels.helpdeskTeam)
-		: offline ? labels.helpdeskReturn : !replied ? labels.waitingForAgent : name ? labels.helpdeskTeam : '';
+		: offline ? returning : !replied ? labels.waitingForAgent : name ? labels.helpdeskTeam : '';
 	const submit = async event => {
 		event.preventDefault();
 		if (locked || pending) return;
@@ -177,7 +178,7 @@ export function HelpdeskControls({ typing, ticket, person, team, replied, labels
 		try {
 			const result = await onAction(step, contactEmail ? { contactEmail } : {});
 			if (step === 'continue') {
-				if (!/^continue\+[a-f0-9]{32}@[a-z0-9.-]+$/.test(result?.address) || !Number.isFinite(Date.parse(result.expiresAt))) throw new Error();
+				if (!/^(?:continue\+|support\+continue_)[a-f0-9]{32}@[a-z0-9.-]+$/.test(result?.address) || !Number.isFinite(Date.parse(result.expiresAt))) throw new Error();
 				// Keep the sender with the temporary invitation in memory in this tab.
 				setInvite({ ...result, from: contactEmail });
 			}
@@ -194,7 +195,7 @@ export function HelpdeskControls({ typing, ticket, person, team, replied, labels
 					{person ? <SupportAvatar name={name} photo={person.authorPhoto} /> : <SupportTeam people={team} />}
 					<span className="docsbot-helpdesk-channel">
 						<strong dir="auto">{name || labels.helpdeskTeam}</strong>
-						<small role="status">{status}{delayed && !replied && !typing && <span>{labels.helpdeskReturn}</span>}</small>
+						<small role="status">{status}{delayed && !replied && !typing && <span>{returning}</span>}</small>
 					</span>
 					<svg aria-hidden="true" width="20" height="20" viewBox="0 0 20 20" fill="currentColor"><circle cx="4.5" cy="10" r="1.6"/><circle cx="10" cy="10" r="1.6"/><circle cx="15.5" cy="10" r="1.6"/></svg>
 				</summary>

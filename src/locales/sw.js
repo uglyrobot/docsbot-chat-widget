@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "Hatupatikani kwa sasa. Acha ujumbe na tutajibu hapa.",
     "helpdeskDetails": "Maelezo zaidi (si lazima)",
     "helpdeskReturn": "Tutajibu hapa kwenye gumzo hili, si kwa barua pepe.",
+    "helpdeskReturnEmail": "Tutajibu hapa, na kwa barua pepe ikiwa umeondoka.",
     "helpdeskName": "Jina lako",
     "helpdeskEmailHint": "Hamishia gumzo hili kwenye barua pepe yako",
     "helpdeskResumeHint": "AI itajibu ujumbe wako tena",

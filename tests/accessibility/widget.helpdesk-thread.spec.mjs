@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import { installWidgetMocks, mockWidgetConfig } from './helpers/widgetMocks.mjs';
 
-async function chat(page, { mode = 'live', embed = true } = {}) {
-  const support = {ticket:null, messages:[]};
+async function chat(page, { mode = 'live', embed = true, emailReplies } = {}) {
+  const support = {ticket:null, messages:[]}, seen = [];
   await installWidgetMocks(page, {...mockWidgetConfig, isAgent:true, useEscalation:true, helpdesk:{enabled:true, mode}});
   await page.routeWebSocket('wss://live.example/connect', socket => {
     support.socket = socket;
@@ -13,11 +13,13 @@ async function chat(page, { mode = 'live', embed = true } = {}) {
   await page.route('https://api.docsbot.ai/teams/**/helpdesk/availability', route => route.fulfill({json:{mode}}));
   await page.route('https://api.docsbot.ai/teams/**/conversations/**/helpdesk**', route => {
     if (route.request().url().endsWith('/realtime')) return route.fulfill({json:{enabled:true,url:'wss://live.example/connect',token:'a.b.c',expiresAt:new Date(Date.now()+900000).toISOString()}});
-    if (route.request().method() === 'POST') support.ticket = {mode,status:'open',aiPaused:true,createdAt:new Date().toISOString()};
+    if (route.request().url().endsWith('/seen')) { seen.push(route.request().postDataJSON().messageId); return route.fulfill({json:{seen:true}}); }
+    if (route.request().method() === 'POST') support.ticket = {mode,status:'open',aiPaused:true,...(emailReplies && {emailReplies}),createdAt:new Date().toISOString()};
     return route.fulfill({json:support});
   });
   await page.route('**/thread-harness', route => route.fulfill({contentType:'text/html; charset=utf-8',body:`<body>${embed ? '<div id="docsbot-widget-embed" style="height:650px"></div>' : ''}<script src="/chat.js"></script><script>window.ready=DocsBotAI.mount({id:'test/thread',options:{identify:{name:'Guest',email:'guest@example.com'},isAgent:true}})</script></body>`}));
   await page.goto('/thread-harness'); await page.evaluate(() => window.ready);
+  support.seen = () => seen;
   support.change = () => support.socket.send(JSON.stringify({type:'invalidate',v:1}));
   support.say = (...texts) => {
     for (const text of texts) support.messages.push({id:text,type:'reply',sender:'agent',authorName:'Maya',text,createdAt:new Date().toISOString()});
@@ -89,4 +91,25 @@ test('a visitor who never asked for support causes no background requests', asyn
   await page.waitForTimeout(500);
   expect(requests).toBe(0);
   expect(support.socket).toBeUndefined();
+});
+
+test('a reply is reported as seen only while the chat is open, and only if it could be emailed', async ({page}) => {
+  const support = await chat(page, {embed:false, emailReplies:true});
+  await page.getByRole('button',{name:/Help/}).click();
+  await escalate(page);
+  support.say('One');
+  await expect.poll(support.seen).toEqual(['One']);
+  await page.getByRole('button',{name:'Close',exact:true}).last().click();
+  support.say('Two', 'Three');
+  const unread = page.getByRole('button',{name:/Support team \(2\)/});
+  await expect(unread).toBeVisible();
+  await page.mouse.move(20, 20); await page.mouse.move(60, 60);
+  expect(support.seen()).toEqual(['One']);
+  await unread.click();
+  await expect(page.getByText('Three',{exact:true})).toBeVisible();
+  await expect.poll(support.seen).toEqual(['One', 'Three']);
+  support.ticket = {...support.ticket, emailReplies:false};
+  support.say('Four');
+  await expect(page.getByText('Four',{exact:true})).toBeVisible();
+  expect(support.seen()).toEqual(['One', 'Three']);
 });

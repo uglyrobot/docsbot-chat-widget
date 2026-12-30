@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "Vi er ikke tilgjengelige akkurat nå. Legg igjen en melding, så svarer vi her.",
     "helpdeskDetails": "Flere detaljer (valgfritt)",
     "helpdeskReturn": "Vi svarer her i chatten, ikke på e-post.",
+    "helpdeskReturnEmail": "Vi svarer her, og på e-post hvis du har gått.",
     "helpdeskName": "Navnet ditt",
     "helpdeskEmailHint": "Flytt denne chatten til e-posten din",
     "helpdeskResumeHint": "AI-en svarer på meldingene dine igjen",

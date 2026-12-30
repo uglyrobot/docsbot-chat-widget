@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "Trenutačno nismo dostupni. Ostavite poruku i odgovorit ćemo ovdje.",
     "helpdeskDetails": "Više pojedinosti (neobavezno)",
     "helpdeskReturn": "Odgovorit ćemo ovdje u chatu, ne e-poštom.",
+    "helpdeskReturnEmail": "Odgovorit ćemo ovdje, a ako odete, i e-poštom.",
     "helpdeskName": "Vaše ime",
     "helpdeskEmailHint": "Premjestite ovaj chat u svoju e-poštu",
     "helpdeskResumeHint": "AI će ponovno odgovarati na vaše poruke",

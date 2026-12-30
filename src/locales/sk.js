@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "Momentálne nie sme k dispozícii. Zanechajte správu a odpovieme vám tu.",
     "helpdeskDetails": "Ďalšie podrobnosti (voliteľné)",
     "helpdeskReturn": "Odpovieme tu v chate, nie e-mailom.",
+    "helpdeskReturnEmail": "Odpovieme tu, a ak odídete, aj e-mailom.",
     "helpdeskName": "Vaše meno",
     "helpdeskEmailHint": "Presunúť tento chat do vášho e-mailu",
     "helpdeskResumeHint": "Na vaše správy bude opäť odpovedať AI",

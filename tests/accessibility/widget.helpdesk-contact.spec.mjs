@@ -4,7 +4,7 @@ import { installWidgetMocks, mockWidgetConfig } from './helpers/widgetMocks.mjs'
 const photo = '08c14a6c-c6b8-45ca-b546-a5ba819bb182';
 const nameField = {key:'name',label:'Name',type:'text',required:true}, emailField = {key:'email',label:'Email',type:'email',required:true};
 
-async function open(page, { mode = 'live', leadCollect = false, identify, team, rejectOnce = false, isAgent = true, storage } = {}) {
+async function open(page, { mode = 'live', leadCollect = false, identify, team, rejectOnce = false, isAgent = true, storage, emailReplies } = {}) {
   const calls = { leads: [], posts: [], other: 0 };
   await installWidgetMocks(page, {...mockWidgetConfig, isAgent, useEscalation:true, supportLink:'#', leadCollect, helpdesk:{enabled:true, mode}});
   if (storage) await page.addInitScript(items => Object.entries(items).forEach(([key, value]) => localStorage.setItem(key, value)), storage);
@@ -12,14 +12,14 @@ async function open(page, { mode = 'live', leadCollect = false, identify, team, 
   page.on('request', request => { if (request.url().includes('/helpdesk')) calls.other++; });
   await page.route('https://docsbot.ai/api/avatars/**', route => route.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="8" height="8"/>'}));
   await page.route('https://api.docsbot.ai/teams/**/helpdesk/sessions', route => route.fulfill({json:{conversationId:'hd_contact',token:'secret'}}));
-  await page.route('https://api.docsbot.ai/teams/**/helpdesk/availability', route => route.fulfill({json:{mode, ...(team && {team})}}));
+  await page.route('https://api.docsbot.ai/teams/**/helpdesk/availability', route => route.fulfill({json:{mode, ...(team && {team}), ...(emailReplies && {emailReplies})}}));
   await page.route('https://api.docsbot.ai/teams/**/lead', route => { calls.leads.push(route.request().postDataJSON().metadata); return route.fulfill({json:true}); });
   await page.route('https://api.docsbot.ai/teams/**/conversations/**/helpdesk**', route => {
     if (route.request().url().endsWith('/realtime')) return route.fulfill({json:{enabled:false}});
     if (route.request().method() === 'POST') {
       calls.posts.push(route.request().postDataJSON());
       if (rejectOnce && calls.posts.length === 1) return route.fulfill({status:422,json:{}});
-      ticket = {mode,status:'open',aiPaused:true,createdAt:new Date().toISOString()};
+      ticket = {mode,status:'open',aiPaused:true,...(emailReplies && {emailReplies}),createdAt:new Date().toISOString()};
     }
     return route.fulfill({json:{ticket,messages:[]}});
   });
@@ -103,4 +103,20 @@ test('without Agent Mode nothing from the help desk loads, even with a saved req
   await page.waitForTimeout(600);
   expect(calls.other).toBe(0);
   await expect(root.locator('.docsbot-helpdesk-tools, .docsbot-helpdesk-offer')).toHaveCount(0);
+});
+
+test('replies by email are promised only where support email works', async ({page}, info) => {
+  const { root, ask, contact, next } = await open(page, {mode:'ticket', emailReplies:true});
+  const promise = root.getByText('We’ll reply here, and by email if you’ve left.');
+  await ask();
+  await expect(promise.last()).toBeVisible();
+  await contact();
+  await expect(root.getByLabel('Your email address')).toBeVisible();
+  await expect(promise.last()).toBeVisible();
+  await page.screenshot({path: info.outputPath('contact.png')});
+  await root.getByLabel('Your name').fill('Mira'); await root.getByLabel('Your email address').fill('mira@example.org');
+  await next();
+  await expect(root.locator('.docsbot-chat-header')).toContainText('We’ll reply here, and by email if you’ve left.');
+  await expect(root.getByText('not by email')).toHaveCount(0);
+  await page.screenshot({path: info.outputPath('ticket.png')});
 });

@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "Kami sedang tidak tersedia. Tinggalkan pesan dan kami akan membalas di sini.",
     "helpdeskDetails": "Detail tambahan (opsional)",
     "helpdeskReturn": "Kami akan membalas di chat ini, bukan lewat email.",
+    "helpdeskReturnEmail": "Kami akan membalas di sini, dan lewat email jika Anda sudah pergi.",
     "helpdeskName": "Nama Anda",
     "helpdeskEmailHint": "Pindahkan chat ini ke email Anda",
     "helpdeskResumeHint": "AI akan kembali menjawab pesan Anda",

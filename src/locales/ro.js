@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "Momentan nu suntem disponibili. Lăsați un mesaj și vă vom răspunde aici.",
     "helpdeskDetails": "Mai multe detalii (opțional)",
     "helpdeskReturn": "Vom răspunde aici, în chat, nu prin e-mail.",
+    "helpdeskReturnEmail": "Vom răspunde aici și prin e-mail, dacă ați plecat.",
     "helpdeskName": "Numele dvs.",
     "helpdeskEmailHint": "Mutați acest chat în e-mailul dvs.",
     "helpdeskResumeHint": "AI-ul va răspunde din nou la mesajele dvs.",

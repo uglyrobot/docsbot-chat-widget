@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "Ara no estem disponibles. Deixeu un missatge i us respondrem aquí.",
     "helpdeskDetails": "Més detalls (opcional)",
     "helpdeskReturn": "Respondrem aquí, en aquest xat, no per correu electrònic.",
+    "helpdeskReturnEmail": "Respondrem aquí i, si ja no hi sou, també per correu electrònic.",
     "helpdeskName": "El vostre nom",
     "helpdeskEmailHint": "Traslladeu aquest xat al vostre correu",
     "helpdeskResumeHint": "La IA tornarà a respondre els vostres missatges",

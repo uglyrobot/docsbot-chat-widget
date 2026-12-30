@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "Šiuo metu nesame pasiekiami. Palikite žinutę ir atsakysime čia.",
     "helpdeskDetails": "Daugiau informacijos (nebūtina)",
     "helpdeskReturn": "Atsakysime čia, pokalbyje, o ne el. paštu.",
+    "helpdeskReturnEmail": "Atsakysime čia, o jei išeisite – ir el. paštu.",
     "helpdeskName": "Jūsų vardas",
     "helpdeskEmailHint": "Perkelti šį pokalbį į jūsų el. paštą",
     "helpdeskResumeHint": "Į jūsų žinutes vėl atsakys DI",

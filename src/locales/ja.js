@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "ただいま不在です。メッセージを残していただければ、こちらで返信します。",
     "helpdeskDetails": "追加情報（任意）",
     "helpdeskReturn": "メールではなく、このチャットで返信します。",
+    "helpdeskReturnEmail": "こちらで返信します。離席中の場合はメールでもお送りします。",
     "helpdeskName": "お名前",
     "helpdeskEmailHint": "このチャットをメールに切り替えます",
     "helpdeskResumeHint": "AIが再びメッセージに返信します",

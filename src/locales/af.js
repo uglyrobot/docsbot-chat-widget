@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "Ons is nou weg. Los ’n boodskap en ons antwoord hier.",
     "helpdeskDetails": "Meer besonderhede (opsioneel)",
     "helpdeskReturn": "Ons antwoord hier in die klets, nie per e-pos nie.",
+    "helpdeskReturnEmail": "Ons antwoord hier, en per e-pos as jy weg is.",
     "helpdeskName": "Jou naam",
     "helpdeskEmailHint": "Skuif hierdie klets na jou e-pos",
     "helpdeskResumeHint": "Die KI antwoord weer op jou boodskappe",

@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "Hiện chúng tôi không có mặt. Hãy để lại tin nhắn, chúng tôi sẽ trả lời tại đây.",
     "helpdeskDetails": "Thông tin thêm (không bắt buộc)",
     "helpdeskReturn": "Chúng tôi sẽ trả lời ngay trong cuộc trò chuyện này, không qua email.",
+    "helpdeskReturnEmail": "Chúng tôi sẽ trả lời tại đây, và qua email nếu bạn đã rời đi.",
     "helpdeskName": "Tên của bạn",
     "helpdeskEmailHint": "Chuyển cuộc trò chuyện này sang email của bạn",
     "helpdeskResumeHint": "AI sẽ trả lời tin nhắn của bạn trở lại",

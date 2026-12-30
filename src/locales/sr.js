@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "Тренутно нисмо доступни. Оставите поруку и одговорићемо овде.",
     "helpdeskDetails": "Више детаља (опционо)",
     "helpdeskReturn": "Одговорићемо овде у ћаскању, а не имејлом.",
+    "helpdeskReturnEmail": "Одговорићемо овде, а ако одете, и имејлом.",
     "helpdeskName": "Ваше име",
     "helpdeskEmailHint": "Преместите ово ћаскање у свој имејл",
     "helpdeskResumeHint": "AI ће поново одговарати на ваше поруке",

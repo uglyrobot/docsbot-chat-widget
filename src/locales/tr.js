@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "Şu anda müsait değiliz. Mesaj bırakın, buradan yanıtlayalım.",
     "helpdeskDetails": "Ek bilgiler (isteğe bağlı)",
     "helpdeskReturn": "E-postayla değil, bu sohbette yanıt vereceğiz.",
+    "helpdeskReturnEmail": "Buradan, ayrıldıysanız e-postayla da yanıt vereceğiz.",
     "helpdeskName": "Adınız",
     "helpdeskEmailHint": "Bu sohbeti e-postanıza taşıyın",
     "helpdeskResumeHint": "Mesajlarınızı yeniden yapay zekâ yanıtlayacak",

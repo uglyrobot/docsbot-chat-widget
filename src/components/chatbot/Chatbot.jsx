@@ -60,6 +60,7 @@ import {
 	trimPersistedConversationMessages
 } from '../../utils/localStoragePersistence.mjs';
 import { supportContact, supportContactFields } from '../../utils/supportContact.mjs';
+import { createSeenReporter } from '../../utils/supportSeen.mjs';
 import { dispatchLeadCaptureEvent } from '../../utils/widgetDomEvents.mjs';
 import {
 	mapChatHistoryStrings,
@@ -352,6 +353,8 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	const [helpdeskTicket, setHelpdeskTicket] = useState(null);
 	const [supportMode, setSupportMode] = useState(null);
 	const [supportTeam, setSupportTeam] = useState(null);
+	const [supportEmails, setSupportEmails] = useState(false);
+	const supportSeenRef = useRef(null);
 	const supportContactRef = useRef({});
 	const rejectedEmailRef = useRef(null);
 	const [helpdeskSession, setHelpdeskSession] = useState(null);
@@ -1175,7 +1178,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		// Help desk requests always need a name and email, whatever the lead settings.
 		const supportFields = data?.nativePromptId ? supportContactFields({
 			metadata: { ...mergeIdentifyMetadata(identify), ...supportContactRef.current },
-			leadCollect, collected: leadCollected, labels, rejectedEmail: rejectedEmailRef.current
+			leadCollect, collected: leadCollected, labels, rejectedEmail: rejectedEmailRef.current, emailReplies: supportEmails
 		}) : null;
 		if (!supportFields && (leadCollect?.mode !== 'before_escalation' || leadCollected)) return false;
 
@@ -1620,6 +1623,8 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		if (isLiveHelpdesk(data.ticket) || data.ticket?.movedToEmail) interruptHelpdeskTurn();
 		const replies = publicHelpdeskMessages(data.messages);
 		setHelpdeskAgentReplied(previous => replies.length > 0 || (data.incremental === true && previous));
+		// Replies the customer has seen are not emailed to them.
+		if (data.ticket?.emailReplies && replies.length) supportSeenRef.current?.seen({ id: replies.at(-1).id, session });
 		const viewport = ref.current;
 		const following = Boolean(viewport) && viewport.scrollTop + viewport.offsetHeight >=
 			viewport.scrollHeight - bottomScrollSpacerHeight - 24;
@@ -1633,6 +1638,16 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 		setHelpdeskReturnedAfter(previous => !returned ? null : previous || (replies.length
 			? `helpdesk_${replies.at(-1).id}` : Object.keys(stateMessagesRef.current || {}).at(-1) || null));
 	};
+	useEffect(() => {
+		const reporter = createSeenReporter({ documentRef: document, send: async ({ id, session }) => {
+			const response = await helpdeskFetch(`${helpdeskUrl(session)}/seen`, {
+				method: 'POST', headers: helpdeskHeaders(session), body: JSON.stringify({ messageId: id })
+			});
+			if (!response.ok) throw new Error('Seen state not saved');
+		} });
+		supportSeenRef.current = reporter;
+		return () => { supportSeenRef.current = null; reporter.stop(); };
+	}, [signature]);
 	const uploadHelpdeskAttachment = async (file, signal) => {
 		const session = getHelpdeskSession();
 		if (!session || !liveSupport) throw new Error('Helpdesk session unavailable');
@@ -1719,12 +1734,13 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 	// offered a person. If this fails, the server still decides on submission.
 	const checkSupportAvailability = async () => {
 		if (!helpdeskActive) return;
-		let mode = null, team = [];
+		let mode = null, team = [], emailReplies = false;
 		try {
 			const response = await helpdeskFetch(`${apiBaseUrl}/teams/${teamId}/bots/${botId}/helpdesk/availability`, { headers: helpdeskHeaders(), cache: 'no-store' });
-			if (response.ok) ({ mode, team } = await response.json());
+			if (response.ok) ({ mode, team, emailReplies } = await response.json());
 		} catch { /* unknown */ }
 		setSupportTeam(publicSupportTeam(team, localDev));
+		setSupportEmails(emailReplies === true);
 		if (helpdesk?.mode === 'live') setSupportMode(['live', 'ticket'].includes(mode) ? mode : null);
 	};
 	useEffect(() => {
@@ -4115,6 +4131,7 @@ export const Chatbot = ({ isOpen, setIsOpen, isEmbeddedBox, chatPanelId }) => {
 									staffTypingName={staffTyping ? staffTyping.name || labels.helpdeskTeam : null}
 									staffPhoto={supportPerson?.authorPhoto}
 									supportTeam={supportTeam}
+									supportEmails={supportEmails}
 									supportWaiting={liveSupport && !helpdeskAgentReplied}
 									supportSent={liveSupport && !helpdeskAgentReplied && helpdeskTicket.mode === 'ticket'}
 									supportReturnedAfter={helpdeskReturnedAfter}

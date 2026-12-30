@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "Emme ole juuri nyt paikalla. Jätä viesti, niin vastaamme täällä.",
     "helpdeskDetails": "Lisätiedot (valinnainen)",
     "helpdeskReturn": "Vastaamme täällä chatissa, emme sähköpostitse.",
+    "helpdeskReturnEmail": "Vastaamme täällä ja sähköpostitse, jos olet poistunut.",
     "helpdeskName": "Nimesi",
     "helpdeskEmailHint": "Siirrä tämä chat sähköpostiisi",
     "helpdeskResumeHint": "Tekoäly vastaa taas viesteihisi",

@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "Nous sommes absents pour le moment. Laissez un message, nous répondrons ici.",
     "helpdeskDetails": "Précisions (facultatif)",
     "helpdeskReturn": "Nous répondrons ici dans le chat, pas par e-mail.",
+    "helpdeskReturnEmail": "Nous répondrons ici, et par e-mail si vous êtes parti.",
     "helpdeskName": "Votre nom",
     "helpdeskEmailHint": "Transférer ce chat vers votre messagerie",
     "helpdeskResumeHint": "L’IA répondra de nouveau à vos messages",

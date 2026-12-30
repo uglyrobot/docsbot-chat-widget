@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "Við erum ekki við í augnablikinu. Skildu eftir skilaboð og við svörum hér.",
     "helpdeskDetails": "Nánari upplýsingar (valfrjálst)",
     "helpdeskReturn": "Við svörum hér í spjallinu, ekki með tölvupósti.",
+    "helpdeskReturnEmail": "Við svörum hér og með tölvupósti ef þú ert farin(n).",
     "helpdeskName": "Nafnið þitt",
     "helpdeskEmailHint": "Færa þetta spjall í tölvupóstinn þinn",
     "helpdeskResumeHint": "Gervigreindin svarar skilaboðunum þínum aftur",

@@ -1,5 +1,5 @@
 export const PAUSE_MS = 30 * 60000
-const SIGNS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'];
+export const SIGNS = ['pointerdown', 'pointermove', 'keydown', 'wheel', 'touchstart'];
 // Tells whether someone is still using the page. A page left open for half an
 // hour stops asking for updates and catches up as soon as the visitor returns.
 export function watchActivity({ documentRef, now = Date.now, timers = globalThis, onChange }) {

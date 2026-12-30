@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "지금은 부재중입니다. 메시지를 남겨 주시면 여기에서 답변드리겠습니다.",
     "helpdeskDetails": "추가 정보(선택 사항)",
     "helpdeskReturn": "이메일이 아닌 이 채팅에서 답변해 드립니다.",
+    "helpdeskReturnEmail": "여기에서 답변해 드리며, 자리를 비우신 경우 이메일로도 보내 드립니다.",
     "helpdeskName": "이름",
     "helpdeskEmailHint": "이 채팅을 이메일로 옮깁니다",
     "helpdeskResumeHint": "AI가 다시 메시지에 답변합니다",

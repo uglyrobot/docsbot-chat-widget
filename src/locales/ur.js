@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "ہم ابھی دستیاب نہیں ہیں۔ پیغام چھوڑیں، ہم یہیں جواب دیں گے۔",
     "helpdeskDetails": "مزید تفصیلات (اختیاری)",
     "helpdeskReturn": "ہم ای میل سے نہیں، اسی چیٹ میں جواب دیں گے۔",
+    "helpdeskReturnEmail": "ہم یہیں جواب دیں گے، اور اگر آپ جا چکے ہوں تو ای میل سے بھی۔",
     "helpdeskName": "آپ کا نام",
     "helpdeskEmailHint": "اس چیٹ کو اپنی ای میل پر منتقل کریں",
     "helpdeskResumeHint": "AI دوبارہ آپ کے پیغامات کا جواب دے گا",

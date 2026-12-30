@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "Obecnie nas nie ma. Zostaw wiadomość, a odpowiemy tutaj.",
     "helpdeskDetails": "Więcej informacji (opcjonalnie)",
     "helpdeskReturn": "Odpowiemy tutaj, na czacie, a nie e-mailem.",
+    "helpdeskReturnEmail": "Odpowiemy tutaj, a jeśli Cię nie będzie – także e-mailem.",
     "helpdeskName": "Twoje imię",
     "helpdeskEmailHint": "Przenieś ten czat do swojej poczty",
     "helpdeskResumeHint": "AI znów będzie odpowiadać na Twoje wiadomości",

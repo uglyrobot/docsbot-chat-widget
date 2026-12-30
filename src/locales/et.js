@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "Me pole praegu kohal. Jätke sõnum ja vastame siin.",
     "helpdeskDetails": "Lisateave (valikuline)",
     "helpdeskReturn": "Vastame siin vestluses, mitte e-posti teel.",
+    "helpdeskReturnEmail": "Vastame siin ja kui olete lahkunud, siis ka e-posti teel.",
     "helpdeskName": "Teie nimi",
     "helpdeskEmailHint": "Viige see vestlus oma e-posti",
     "helpdeskResumeHint": "Teie sõnumitele vastab taas tehisintellekt",

@@ -12,6 +12,7 @@ export default {
     "helpdeskAway": "আমরা এখন অনলাইনে নেই। একটি বার্তা দিন, আমরা এখানেই উত্তর দেব।",
     "helpdeskDetails": "আরও তথ্য (ঐচ্ছিক)",
     "helpdeskReturn": "আমরা ইমেইলে নয়, এই চ্যাটেই উত্তর দেব।",
+    "helpdeskReturnEmail": "আমরা এখানে উত্তর দেব, আর আপনি চলে গেলে ইমেইলেও।",
     "helpdeskName": "আপনার নাম",
     "helpdeskEmailHint": "এই চ্যাটটি আপনার ইমেইলে সরিয়ে নিন",
     "helpdeskResumeHint": "AI আবার আপনার বার্তার উত্তর দেবে",

@@ -17,7 +17,7 @@ export function supportContact(metadata = {}, leadCollect, rejectedEmail) {
 }
 
 // What is still missing before a person can take over. Empty means nothing.
-export function supportContactFields({ metadata, leadCollect, collected, labels, rejectedEmail }) {
+export function supportContactFields({ metadata, leadCollect, collected, labels, rejectedEmail, emailReplies }) {
 	const contact = supportContact(metadata, leadCollect, rejectedEmail);
 	const configured = collected ? [] : leadFields(leadCollect);
 	const hasName = Boolean(contact.name) || configured.some(asksName);
@@ -29,6 +29,6 @@ export function supportContactFields({ metadata, leadCollect, collected, labels,
 	].map(field => ({
 		...field,
 		...((asksName(field) && !contact.name) || (asksEmail(field) && !contact.email) ? { required: true } : {}),
-		...(asksEmail(field) && !field.help ? { help: labels.helpdeskReturn } : {})
+		...(asksEmail(field) && !field.help ? { help: emailReplies ? labels.helpdeskReturnEmail : labels.helpdeskReturn } : {})
 	}));
 }
